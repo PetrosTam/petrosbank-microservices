@@ -11,7 +11,7 @@ Handles user registration, authentication, and profile management for the Bankin
 
 ### Technologies Used
 
-- Java 17
+- Java 25
 - Spring Boot
 - Spring Security (JWT-based)
 - Spring Data JPA
@@ -24,7 +24,7 @@ Handles user registration, authentication, and profile management for the Bankin
 
 ### Prerequisites
 
-- Java 17+
+- Java 25
 - Maven 
 - A running database (PostgreSQL, MySQL, or H2 for testing)
 

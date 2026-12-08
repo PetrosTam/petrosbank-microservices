@@ -33,18 +33,18 @@ See the [architecture guide](docs/ARCHITECTURE.md) for additional details.
 
 | Area | Technologies |
 |---|---|
-| Backend | Java 17, Spring Boot, Spring Security, Spring Cloud, Maven |
+| Backend | Java 25 LTS, Spring Boot 4.2.0, Spring Security, Spring Cloud 2026.0.0, Maven |
 | Persistence | PostgreSQL 15, Spring Data JPA, Hibernate |
 | Messaging | Apache Kafka, Spring Kafka, ZooKeeper (legacy topology) |
 | Infrastructure | Docker Compose, Eureka, Spring Cloud Gateway, Redis 7.4 |
 | Testing | JUnit, Mockito, Spring Boot Test, H2, JaCoCo |
 | Diagnostics | Spring Boot Actuator, correlation IDs, application logs |
 
-The current source targets Java 17. Java 25 and the Spring Boot 4 migration are planned work; installing a newer local JDK does not change the project's compilation target.
+The Maven reactor targets Java 25 and uses a shared Spring Boot parent and Spring Cloud BOM. Runtime verification and integration-test remediation remain outstanding.
 
 ## Getting started
 
-For local development, install Git, Docker with Compose, and JDK 17 with Maven if running tests outside Docker.
+For local development, install Git, Docker with Compose, and JDK 25 with Maven (3.10.2 recommended) to build the service JARs.
 
 ```powershell
 git clone https://github.com/PetrosTam/petrosbank-microservices.git
@@ -55,6 +55,7 @@ Copy-Item .env.example .env
 Set a new local JWT secret and review the database and mail settings in `.env` before starting the services. Never commit `.env`.
 
 ```powershell
+mvn clean package "-DskipTests"
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps
@@ -68,10 +69,10 @@ For complete setup instructions and data-preservation cautions, see [Getting sta
 
 ## Testing and project status
 
-Run the standard Maven test suite with JDK 17:
+Run the standard Maven test suite with JDK 25:
 
 ```powershell
-mvn clean test "-DskipITs=true"
+mvn clean test
 ```
 
 The latest recorded baseline includes a successful standard test run and known integration test failures. Full PostgreSQL/Kafka integration and runtime smoke verification remain outstanding. See the [testing guide](docs/TESTING.md) for the exact results, limitations, and safety requirements.

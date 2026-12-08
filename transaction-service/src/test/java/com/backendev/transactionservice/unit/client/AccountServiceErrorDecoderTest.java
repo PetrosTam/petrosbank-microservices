@@ -4,6 +4,7 @@ import com.backendev.transactionservice.client.AccountServiceErrorDecoder;
 import com.backendev.transactionservice.exception.InvalidAccountException;
 import com.backendev.transactionservice.exception.ServiceUnavailableException;
 import feign.Request;
+import feign.RequestTemplate;
 import feign.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,8 @@ class AccountServiceErrorDecoderTest {
         return Response.builder()
                 .status(status)
                 .reason("Testing")
-                .request(Request.create("GET","http://localhost/test", emptyMap(), null, StandardCharsets.UTF_8))
+                .request(Request.create(Request.HttpMethod.GET, "http://localhost/test",
+                        emptyMap(), null, StandardCharsets.UTF_8, new RequestTemplate()))
                 .build();
     }
 

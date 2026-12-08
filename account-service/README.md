@@ -15,7 +15,7 @@ The Account Service is responsible for managing user bank accounts and balances 
 
 ### Technologies Used
 
-- Java 17
+- Java 25
 - Spring Boot
 - Spring Security (JWT-based)
 - Spring Data JPA
@@ -28,7 +28,7 @@ The Account Service is responsible for managing user bank accounts and balances 
 
 ### Prerequisites
 
-- Java 17+
+- Java 25
 - Maven
 - A running database (PostgreSQL, MySQL, or H2 for testing)
 

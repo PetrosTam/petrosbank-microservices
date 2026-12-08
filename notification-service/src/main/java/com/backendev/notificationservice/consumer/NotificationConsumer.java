@@ -2,8 +2,8 @@ package com.backendev.notificationservice.consumer;
 
 import com.backendev.notificationservice.dto.NotificationEvent;
 import com.backendev.notificationservice.service.NotificationService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 public class NotificationConsumer {
 
     private final NotificationService notificationService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     @KafkaListener(topics = "${notification.topics.user-events}", groupId = "${spring.kafka.consumer.group-id}")
     public void consumeUserEvent(String message) {
@@ -39,7 +39,7 @@ public class NotificationConsumer {
         NotificationEvent event;
         try {
             event = objectMapper.readValue(message, NotificationEvent.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Invalid JSON — discarding message. Error: {}", e.getMessage());
             return;
         }

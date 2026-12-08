@@ -10,7 +10,8 @@ import java.time.Instant;
 @NoArgsConstructor
 public class HttpErrorResponse {
 
-    private HttpStatus errorCode;
+    // Stable wire code, independent of Jackson enum serialization defaults.
+    private String errorCode;
     private String errorMessage;
     private String errorDetails;
     private Instant timestamp;
@@ -18,7 +19,7 @@ public class HttpErrorResponse {
     private String correlationId;
 
     public HttpErrorResponse(HttpStatus errorCode, String errorMessage, String errorDetails) {
-        this.errorCode = errorCode;
+        this.errorCode = errorCode == null ? null : errorCode.name();
         this.errorMessage = errorMessage;
         this.errorDetails = errorDetails;
         this.timestamp = Instant.now();
@@ -31,7 +32,7 @@ public class HttpErrorResponse {
             String path,
             String correlationId
     ) {
-        this.errorCode = errorCode;
+        this.errorCode = errorCode == null ? null : errorCode.name();
         this.errorMessage = errorMessage;
         this.errorDetails = errorDetails;
         this.timestamp = Instant.now();

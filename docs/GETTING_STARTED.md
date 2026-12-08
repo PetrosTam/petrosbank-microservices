@@ -5,7 +5,7 @@
 ## Prerequisites
 
 - Git and Docker with the Compose plugin.
-- Java 17 and Maven for host-side compilation and tests. The Docker-based runtime uses the configured service images.
+- Java 25 LTS and Maven (3.10.2 recommended) for host-side compilation and tests. The Docker images use Java 25 and copy the packaged JARs.
 - Available local ports and sufficient memory for the multi-container stack.
 
 ## Clone and configure
@@ -21,6 +21,7 @@ Review [Configuration](CONFIGURATION.md) before starting containers. Generate a 
 ## Start and inspect
 
 ```powershell
+mvn clean package "-DskipTests"
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps

@@ -1,7 +1,7 @@
 package com.backendev.transactionservice.messaging;
 
 import com.backendev.transactionservice.dto.NotificationEvent;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +17,7 @@ import java.util.concurrent.CompletableFuture;
 public class TransactionEventPublisher {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper objectMapper;
 
     @Value("${transaction.topic}")
     private String transactionTopic;

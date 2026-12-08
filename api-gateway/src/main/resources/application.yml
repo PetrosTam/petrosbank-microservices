@@ -67,7 +67,7 @@ info:
     version: 1.0.0
     description: Central entry point for routing requests to banking microservices
   technology:
-    java: 17
+    java: 25
     framework: Spring Boot
     architecture: Microservices
   routes:

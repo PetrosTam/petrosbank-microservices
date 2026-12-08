@@ -45,8 +45,8 @@ The project includes practical enterprise backend features such as:
 
 ### Backend
 
-- Java 17
-- Spring Boot
+- Java 25 LTS
+- Spring Boot 4.2.0 / Spring Cloud 2026.0.0
 - Spring Security
 - Spring Cloud Gateway
 - Spring Cloud Netflix Eureka

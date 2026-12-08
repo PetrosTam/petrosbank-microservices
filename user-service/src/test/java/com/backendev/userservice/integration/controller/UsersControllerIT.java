@@ -10,12 +10,12 @@ import com.backendev.userservice.repository.UsersRepository;
 import com.backendev.userservice.security.AppUserDetails;
 import com.backendev.userservice.service.LoginService;
 import com.backendev.userservice.service.UsersService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -60,7 +60,7 @@ class UsersControllerIT {
     @Mock
     private AuthenticationManager authenticationManager;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = JsonMapper.builder().build();
     private static final String BASE_URL = "/api/v1/users";
 
     @BeforeEach

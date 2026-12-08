@@ -2,7 +2,7 @@ package com.backendev.notificationservice.consumer;
 
 import com.backendev.notificationservice.dto.NotificationEvent;
 import com.backendev.notificationservice.service.NotificationService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ class NotificationConsumerTest {
     private NotificationService notificationService;
 
     @Spy
-    private ObjectMapper objectMapper = new ObjectMapper();
+    private JsonMapper objectMapper = JsonMapper.builder().build();
 
     @InjectMocks
     private NotificationConsumer notificationConsumer;

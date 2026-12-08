@@ -17,14 +17,18 @@ The separate H2 integration run using Java 17 and Maven 3.10.2 reported:
 
 No integration tests were reported skipped. This is a failing baseline, not a passing integration build. The run deliberately used in-memory H2 databases, a temporary JWT secret, and an unavailable Kafka endpoint; it did not validate real PostgreSQL, Kafka, Redis or end-to-end Docker behavior. Known findings include missing role fixtures, authentication claim setup, event naming, timestamp ordering, and exception-message expectations. These findings require further investigation and remediation. The CI workflow is not evidence of a passing build on the current default branch.
 
+## Java 25 migration validation
+
+The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. CI branch coverage and isolated integration testing remain separate work.
+
 ## Standard tests
 
-Use JDK 17 for the existing source and dependency versions:
+Use JDK 25 for the upgraded build. Historical Java 17 results above are retained for comparison:
 
 ```powershell
 java -version
 mvn -version
-mvn clean test "-DskipITs=true"
+mvn clean test
 ```
 
 Close the IDE or disable its concurrent build if generated mapper classes conflict with Maven. Read per-module reports under `target/surefire-reports` and retain logs for comparison.

@@ -2,7 +2,7 @@
 
 [Back to project overview](../README.md)
 
-These guides describe the Java 17 baseline, not the planned upgraded stack. Example responses and historical logs are illustrative; they are not results of a new runtime verification.
+These guides describe the Java 25 / Spring Boot 4.2 build configuration and retain historical baseline results. Example responses and historical logs are illustrative; they are not results of a new runtime verification.
 
 | Guide | Contents |
 |---|---|

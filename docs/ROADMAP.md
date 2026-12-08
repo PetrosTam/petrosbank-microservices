@@ -7,7 +7,7 @@ This roadmap records existing capabilities and planned work. Planned features ar
 ## Modernization priorities
 
 1. Consolidate documentation and licensing without changing runtime behavior.
-2. Modernize the Maven build and migrate to a compatible Java 25 / Spring Boot 4 / Spring Cloud stack.
+2. Consolidate the Maven build and migrate to Java 25 / Spring Boot 4.2 / Spring Cloud 2026.0; verify compilation, standard tests and runtime compatibility.
 3. Modernize Docker infrastructure, PostgreSQL, Kafka (KRaft) and Redis; preserve existing data using an explicit migration strategy when needed.
 4. Adopt versioned Flyway schema and reference-data migrations.
 5. Repair integration fixtures, expand isolated infrastructure tests, and fix CI coverage and branch triggers.

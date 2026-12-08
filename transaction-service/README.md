@@ -15,7 +15,7 @@ The Transaction Service handles all monetary operations within the Banking App e
 
 ### Technologies Used
 
-- Java 17
+- Java 25
 - Spring Boot
 - Spring Security (JWT-based)
 - Spring Data JPA
@@ -28,7 +28,7 @@ The Transaction Service handles all monetary operations within the Banking App e
 
 ### Prerequisites
 
-- Java 17+
+- Java 25
 - Maven
 - A running database (PostgreSQL, MySQL, or H2 for testing)
 

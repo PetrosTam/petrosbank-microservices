@@ -57,7 +57,9 @@ services:
 
   # Eureka Server
   eureka-server:
-    build: ./eureka-server
+    build:
+      context: ./eureka-server
+      dockerfile: dockerfile
     container_name: eureka-server
     restart: unless-stopped
     ports:
@@ -73,7 +75,9 @@ services:
 
   # API Gateway
   api-gateway:
-    build: ./api-gateway
+    build:
+      context: ./api-gateway
+      dockerfile: dockerfile
     container_name: api-gateway
     restart: unless-stopped
     ports:
@@ -93,7 +97,9 @@ services:
 
   # User Service
   user-service:
-    build: ./user-service
+    build:
+      context: ./user-service
+      dockerfile: dockerfile
     container_name: user-service
     restart: unless-stopped
     ports:
@@ -144,7 +150,9 @@ services:
 
   # Account Service
   account-service:
-    build: ./account-service
+    build:
+      context: ./account-service
+      dockerfile: dockerfile
     container_name: account-service
     restart: unless-stopped
     ports:
@@ -194,7 +202,9 @@ services:
 
   # Transaction Service
   transaction-service:
-    build: ./transaction-service
+    build:
+      context: ./transaction-service
+      dockerfile: dockerfile
     container_name: transaction-service
     restart: unless-stopped
     ports:
@@ -244,7 +254,9 @@ services:
 
   # Notification Service
   notification-service:
-    build: ./notification-service
+    build:
+      context: ./notification-service
+      dockerfile: dockerfile
     container_name: notification-service
     restart: unless-stopped
     ports:

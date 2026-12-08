@@ -2,6 +2,8 @@ server:
   port: 8084
 
 spring:
+  jackson:
+    use-jackson2-defaults: true
   application:
     name: notification-service
 
@@ -88,7 +90,7 @@ info:
     version: 1.0.0
     description: Service that consumes banking events and handles customer notification workflows
   technology:
-    java: 17
+    java: 25
     framework: Spring Boot
     architecture: Microservices
   domain:

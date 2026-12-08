@@ -10,13 +10,13 @@ import com.backendev.accountservice.jwt.JwtAuthenticationFilter;
 import com.backendev.accountservice.repository.AccountRepository;
 import com.backendev.accountservice.service.AccountService;
 import com.backendev.accountservice.service.SecurityService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -62,7 +62,7 @@ class AccountControllerIT {
     @Mock
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = JsonMapper.builder().build();
     private static final String BASE_URL = "/api/v1/accounts";
     private static final String USER_ID = "user-123";
     private static final String EMAIL_ID = "user@example.com";

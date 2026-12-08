@@ -12,7 +12,7 @@ import com.backendev.accountservice.exception.AccountAlreadyExistsException;
 import com.backendev.accountservice.exception.GlobalExceptionHandler;
 import com.backendev.accountservice.service.AccountService;
 import com.backendev.accountservice.service.SecurityService;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,7 +55,7 @@ class AccountControllerTest {
     private AccountController accountController;
 
     private MockMvc mockMvc;
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     private static final String USER_ID = "user123";
     private static final String EMAIL_ID = "user@exmple.com";
@@ -66,7 +66,7 @@ class AccountControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(accountController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
-        objectMapper = new ObjectMapper();
+        objectMapper = JsonMapper.builder().build();
     }
 
     @Test
