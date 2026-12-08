@@ -1,113 +1,63 @@
-name: CI/CD pipeline for Banking app
+name: PetrosBank CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [petros-enterprise-upgrade, main, develop]
   pull_request:
-    branches: [ main, develop ]
+    branches: [petros-enterprise-upgrade, main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: petrosbank-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: banking_db
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
+    timeout-minutes: 30
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
         with:
           java-version: '25'
-          distribution: 'temurin'
+          distribution: temurin
           cache: maven
 
-      - name: Build with Maven
-        run: mvn clean package -DskipTests -DskipITs
+      - name: Toolchain and Docker
+        run: |
+          bash user-service/mvnw -version
+          docker version
+          docker compose version
 
-      - name: Run unit tests
-        run: mvn test -DskipITs
+      - name: Compile, standard tests, PostgreSQL integration tests and package
+        run: bash user-service/mvnw -B -ntp --fail-at-end clean verify -DskipITs=false
 
-      - name: Run integration tests
-        run: mvn verify
+      - name: Verify test counts and JaCoCo reports
+        run: python3 scripts/check-test-reports.py
 
-  build-docker-images:
-    needs: build-and-test
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+      - name: Validate Compose and build all six application images
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose --project-name petrosbank-ci --env-file .env.example --parallel 2 build --pull
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@v4
+      - name: Upload test and coverage reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
         with:
-          java-version: '25'
-          distribution: 'temurin'
-          cache: maven
-
-      - name: Build all jars with Maven
-        run: mvn clean package -DskipTests -DskipITs
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-
-      - name: Build and push User Service image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./user-service        # ← points to folder containing src/ and pom.xml
-          file: ./user-service/dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/user-service:latest
-
-      - name: Build and push Account Service image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./account-service
-          file: ./account-service/dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/account-service:latest
-
-      - name: Build and push Transaction Service image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./transaction-service
-          file: ./transaction-service/dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/transaction-service:latest
-
-      - name: Build and push Eureka Server image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./eureka-server
-          file: ./eureka-server/dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/eureka-server:latest
+          name: petrosbank-test-reports
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            **/target/surefire-reports/TEST-*.xml
+            **/target/failsafe-reports/TEST-*.xml
+            **/target/failsafe-reports/failsafe-summary.xml
+            **/target/site/jacoco/**
+            **/target/site/jacoco-it/**

@@ -1,5 +1,8 @@
 package com.backendev.userservice.integration.service;
 
+import com.backendev.userservice.integration.PostgresIntegrationSupport;
+import com.backendev.userservice.messaging.UserEventPublisher;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.backendev.userservice.audit.AuditEventType;
 import com.backendev.userservice.dto.AuthRequest;
 import com.backendev.userservice.dto.AuthResponse;
@@ -17,14 +20,12 @@ import com.backendev.userservice.service.RefreshTokenService;
 import com.backendev.userservice.service.UsersService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -34,20 +35,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @Transactional
-@ActiveProfiles("test")
-class LoginServiceIT {
+class LoginServiceIT extends PostgresIntegrationSupport {
 
-    @Mock
-    private AuthenticationManager authenticationManager;
+    @MockitoBean
+    private UserEventPublisher isolatedEventPublisher;
 
-    @Mock
-    private RefreshTokenService refreshTokenService;
+    private final AuthenticationManager authenticationManager = mock(AuthenticationManager.class);
+
+    private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
 
     private LoginService loginService;
 

@@ -1,5 +1,6 @@
 package com.backendev.accountservice.integration.repository;
 
+import com.backendev.accountservice.integration.PostgresIntegrationSupport;
 import com.backendev.accountservice.entity.Account;
 import com.backendev.accountservice.enums.AccountStatus;
 import com.backendev.accountservice.enums.AccountType;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -20,8 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
-class AccountRepositoryIT {
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(FlywayAutoConfiguration.class)
+class AccountRepositoryIT extends PostgresIntegrationSupport {
 
     @Autowired
     private AccountRepository repository;

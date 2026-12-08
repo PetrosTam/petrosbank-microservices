@@ -1,5 +1,8 @@
 package com.backendev.userservice.integration.controller;
 
+import com.backendev.userservice.integration.PostgresIntegrationSupport;
+import com.backendev.userservice.messaging.UserEventPublisher;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.backendev.userservice.dto.AuthRequest;
 import com.backendev.userservice.dto.UserProfileDTO;
 import com.backendev.userservice.dto.UserRegistrationRequest;
@@ -8,29 +11,22 @@ import com.backendev.userservice.entity.Roles;
 import com.backendev.userservice.entity.Users;
 import com.backendev.userservice.repository.UsersRepository;
 import com.backendev.userservice.security.AppUserDetails;
-import com.backendev.userservice.service.LoginService;
 import com.backendev.userservice.service.UsersService;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -42,8 +38,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@ActiveProfiles("test")
-class UsersControllerIT {
+class UsersControllerIT extends PostgresIntegrationSupport {
+
+    @MockitoBean
+    private UserEventPublisher isolatedEventPublisher;
 
     @Autowired
     private MockMvc mockMvc;
@@ -51,14 +49,8 @@ class UsersControllerIT {
     @Autowired
     private UsersService usersService;
 
-    @Mock
-    private LoginService loginService;
-
     @Autowired
     private UsersRepository usersRepository;
-
-    @Mock
-    private AuthenticationManager authenticationManager;
 
     private final JsonMapper objectMapper = JsonMapper.builder().build();
     private static final String BASE_URL = "/api/v1/users";
@@ -113,22 +105,7 @@ class UsersControllerIT {
                 .phone("1234567890")
                 .roles(Set.of("ROLE_USER"))
                 .build();
-        UserRegistrationResponse registered = usersService.registerUser(regRequest);
-
-        Roles userRole = new Roles();
-        userRole.setName("ROLE_USER");
-
-        Users mockUser = new Users();
-        mockUser.setId(1L);
-        mockUser.setEmail("john@example.com");
-        mockUser.setPassword("password123");
-        mockUser.setRoles(Set.of(userRole));
-
-        AppUserDetails userDetails = new AppUserDetails(mockUser);
-        Authentication authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-
-        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
-                .thenReturn(authentication);
+        usersService.registerUser(regRequest);
 
         AuthRequest loginRequest = new AuthRequest("john@example.com", "password123");
 
@@ -136,14 +113,14 @@ class UsersControllerIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(loginRequest)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("john@example.com"));
+                .andExpect(jsonPath("$.email").value("john@example.com"))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty());
     }
 
     @Test
     void testLogin_InvalidCredentials() throws Exception {
         AuthRequest request = new AuthRequest("john@example.com", "wrongpassword");
-
-        when(loginService.login(request)).thenThrow(new BadCredentialsException("Invalid credentials"));
 
         mockMvc.perform(post(BASE_URL + "/login")
                         .contentType(MediaType.APPLICATION_JSON)

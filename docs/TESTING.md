@@ -15,11 +15,11 @@ The separate H2 integration run using Java 17 and Maven 3.10.2 reported:
 | Transaction Service | 100 | 92 | 8 | 0 |
 | Total | 195 | 167 | 12 | 16 |
 
-No integration tests were reported skipped. This is a failing baseline, not a passing integration build. The run deliberately used in-memory H2 databases, a temporary JWT secret, and an unavailable Kafka endpoint; it did not validate real PostgreSQL, Kafka, Redis or end-to-end Docker behavior. Known findings include missing role fixtures, authentication claim setup, event naming, timestamp ordering, and exception-message expectations. These findings require further investigation and remediation. The CI workflow is not evidence of a passing build on the current default branch.
+No integration tests were reported skipped. This is a failing baseline, not a passing integration build. The run deliberately used in-memory H2 databases, a temporary JWT secret, and an unavailable Kafka endpoint; it did not validate real PostgreSQL, Kafka, Redis or end-to-end Docker behavior. Known findings include missing role fixtures, authentication claim setup, event naming, timestamp ordering, and exception-message expectations. These findings require further investigation and remediation. The old CI workflow was not evidence of a passing build on the current default branch.
 
 ## Java 25 migration validation
 
-The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. CI branch coverage and isolated integration testing remain separate work.
+The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. Commit 68 subsequently passed 287 standard tests and two seven-check smoke runs against fresh PostgreSQL 18.7 databases, including restart validation. The new CI and integration results must be verified independently.
 
 ## Standard tests
 
@@ -39,7 +39,20 @@ Four `FlywayMigrationTest` classes run actual migration resources against isolat
 
 ## Integration test safety
 
-Some existing tests clear database tables during setup. Do not run them against a database containing data you want to keep. A disposable test environment with explicitly isolated databases, controlled credentials and messaging dependencies is required. H2 is useful for a preliminary baseline but does not replace PostgreSQL integration tests. A repeatable Testcontainers-based setup and reliable test fixtures are planned.
+Run from the root with Java 25, Maven 3.10.2 (or the existing wrapper), Python 3 and a running Docker Engine:
+
+```powershell
+mvn -B -ntp --fail-at-end clean verify "-DskipITs=false"
+python scripts/check-test-reports.py
+```
+
+`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the existing 19 `*IT` classes. The test report gate requires at least 287 standard tests and 195 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
+
+Database-backed integration tests inherit `PostgresIntegrationSupport`. Each module's test JVM creates a unique non-reusable PostgreSQL 18.7 Testcontainers database, supplies both datasource and Flyway settings dynamically, and verifies the actual database, server version, and Flyway history before test setup deletes rows. JPA slices explicitly retain the PostgreSQL datasource and import Flyway auto-configuration. No Compose database volumes are mounted or reused. Do not disable Testcontainers cleanup or point the tests at retained data. Run without external datasource or Testcontainers image-substitution overrides. Missing Docker is a test failure, not a skipped suite.
+
+The 13 Spring-context/database classes exercise PostgreSQL (132 of the existing tests); six mock-only or security-context classes retain their existing Failsafe classification. Kafka publishers and the transaction controller's Feign client are mocked at the outbound boundary, so these tests do not establish live Kafka or cross-service delivery. Account and transaction MockMvc tests send signed JWTs through the application filters with an ephemeral test key. The account suite still enables method security in a test-only configuration; production method-security activation remains a separate authorization-hardening task. User-controller login exercises the real authentication and refresh-token path.
+
+GitHub Actions runs on the project branch and pull requests, verifies the full reactor, gates test reports, builds all six application images, and uploads test/coverage reports. It does not publish images or deploy. A green local run does not establish that the GitHub-hosted run has passed. Reports may contain synthetic test data; never upload development or production secrets.
 
 ## Runtime diagnostic scripts
 

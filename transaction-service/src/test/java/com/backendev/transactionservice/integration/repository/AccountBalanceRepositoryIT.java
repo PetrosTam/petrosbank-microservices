@@ -1,5 +1,6 @@
 package com.backendev.transactionservice.integration.repository;
 
+import com.backendev.transactionservice.integration.PostgresIntegrationSupport;
 import com.backendev.transactionservice.entity.AccountBalance;
 import com.backendev.transactionservice.exception.InvalidAccountException;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
@@ -8,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,8 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
-class AccountBalanceRepositoryIT {
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(FlywayAutoConfiguration.class)
+class AccountBalanceRepositoryIT extends PostgresIntegrationSupport {
 
     @Autowired
     private AccountBalanceRepository repository;
@@ -38,7 +42,7 @@ class AccountBalanceRepositoryIT {
 
         Optional<AccountBalance> accountBalance = repository.findById(ACC_NUM_1);
         assertTrue(accountBalance.isPresent());
-        assertEquals(BigDecimal.valueOf(5000), accountBalance.orElseThrow().getBalance());
+        assertEquals(0, BigDecimal.valueOf(5000).compareTo(accountBalance.orElseThrow().getBalance()));
     }
 
     @Test
@@ -47,7 +51,7 @@ class AccountBalanceRepositoryIT {
 
         Optional<AccountBalance> accountBalance = repository.findByAccountNumber(ACC_NUM_1);
         assertTrue(accountBalance.isPresent());
-        assertEquals(BigDecimal.valueOf(3000), accountBalance.orElseThrow().getBalance());
+        assertEquals(0, BigDecimal.valueOf(3000).compareTo(accountBalance.orElseThrow().getBalance()));
     }
 
     @Test
@@ -58,7 +62,7 @@ class AccountBalanceRepositoryIT {
         balance.setBalance(BigDecimal.valueOf(2000));
         repository.save(balance);
 
-        assertEquals(BigDecimal.valueOf(2000), repository.findById(ACC_NUM_1).orElseThrow().getBalance());
+        assertEquals(0, BigDecimal.valueOf(2000).compareTo(repository.findById(ACC_NUM_1).orElseThrow().getBalance()));
     }
 
     @Test
@@ -80,7 +84,7 @@ class AccountBalanceRepositoryIT {
         repository.save(new AccountBalance(ACC_NUM_2, BigDecimal.valueOf(5000), Instant.now()));
 
         assertEquals(2, repository.count());
-        assertEquals(BigDecimal.valueOf(1000), repository.findById(ACC_NUM_1).orElseThrow().getBalance());
-        assertEquals(BigDecimal.valueOf(5000), repository.findById(ACC_NUM_2).orElseThrow().getBalance());
+        assertEquals(0, BigDecimal.valueOf(1000).compareTo(repository.findById(ACC_NUM_1).orElseThrow().getBalance()));
+        assertEquals(0, BigDecimal.valueOf(5000).compareTo(repository.findById(ACC_NUM_2).orElseThrow().getBalance()));
     }
 }

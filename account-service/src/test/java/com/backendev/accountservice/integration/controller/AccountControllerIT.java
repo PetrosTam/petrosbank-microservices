@@ -1,28 +1,25 @@
 package com.backendev.accountservice.integration.controller;
 
+import com.backendev.accountservice.integration.PostgresIntegrationSupport;
+import com.backendev.accountservice.messaging.AccountEventPublisher;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.backendev.accountservice.dto.AccountDto;
 import com.backendev.accountservice.dto.CreateAccountRequest;
 import com.backendev.accountservice.dto.UpdateAccountBalanceRequest;
 import com.backendev.accountservice.enums.AccountStatus;
 import com.backendev.accountservice.enums.AccountType;
 import com.backendev.accountservice.integration.config.TestSecurityConfig;
-import com.backendev.accountservice.jwt.JwtAuthenticationFilter;
 import com.backendev.accountservice.repository.AccountRepository;
 import com.backendev.accountservice.service.AccountService;
-import com.backendev.accountservice.service.SecurityService;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,8 +27,6 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
-import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -43,9 +38,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Transactional
 @Import(TestSecurityConfig.class)
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-@ActiveProfiles("test")
-class AccountControllerIT {
+class AccountControllerIT extends PostgresIntegrationSupport {
+
+    @MockitoBean
+    private AccountEventPublisher isolatedEventPublisher;
 
     @Autowired
     private MockMvc mockMvc;
@@ -53,14 +49,8 @@ class AccountControllerIT {
     @Autowired
     private AccountService accountService;
 
-    @Mock
-    private SecurityService securityService;
-
     @Autowired
     private AccountRepository accountRepository;
-
-    @Mock
-    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     private final JsonMapper objectMapper = JsonMapper.builder().build();
     private static final String BASE_URL = "/api/v1/accounts";
@@ -70,8 +60,6 @@ class AccountControllerIT {
     @BeforeEach
     void setUp() {
         accountRepository.deleteAll();
-        reset(securityService);
-        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
     }
 
     @Nested
@@ -83,7 +71,7 @@ class AccountControllerIT {
             request.setAccountType(AccountType.SAVINGS);
             request.setAccountName("My Savings Account");
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
@@ -101,7 +89,7 @@ class AccountControllerIT {
             CreateAccountRequest request = new CreateAccountRequest();
             request.setAccountType(AccountType.CHECKING);
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated());
@@ -113,7 +101,7 @@ class AccountControllerIT {
             request.setAccountType(null);  // Invalid
             request.setAccountName("Test");
 
-            mockMvc.perform(post(BASE_URL)
+            mockMvc.perform(post(BASE_URL).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest());
@@ -132,7 +120,7 @@ class AccountControllerIT {
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
             Long accountNumber = createdAccount.getAccountNumber();
 
-            mockMvc.perform(get(BASE_URL + "/me/" + accountNumber))
+            mockMvc.perform(get(BASE_URL + "/me/" + accountNumber).with(authenticated()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.accountNumber").value(accountNumber))
                     .andExpect(jsonPath("$.userId").value(USER_ID));
@@ -140,7 +128,7 @@ class AccountControllerIT {
 
         @Test
         void testFetchMyAccountDetails_AccountNotFound() throws Exception {
-            mockMvc.perform(get(BASE_URL + "/me/99999"))
+            mockMvc.perform(get(BASE_URL + "/me/99999").with(authenticated()))
                     .andExpect(status().isNotFound());
         }
     }
@@ -156,18 +144,13 @@ class AccountControllerIT {
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
             Long accountNumber = createdAccount.getAccountNumber();
 
-            mockMvc.perform(get(BASE_URL + "/" + accountNumber))
+            mockMvc.perform(get(BASE_URL + "/" + accountNumber).with(authenticated()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.accountNumber").value(accountNumber));
         }
 
         @Test
-        @WithMockUser(username = "other-user", roles = "USER")
         void testFetchAccountDetails_AccessDenied() throws Exception {
-            String otherUserId = "other-user-456";
-            reset(securityService);
-            when(securityService.getCurrentUserId()).thenReturn(otherUserId);
-
             CreateAccountRequest createRequest = new CreateAccountRequest();
             createRequest.setAccountType(AccountType.SAVINGS);
             createRequest.setAccountName("User Account");
@@ -176,7 +159,7 @@ class AccountControllerIT {
             var accounts = accountRepository.findAll();
             Long accountNumber = accounts.get(0).getAccountNumber();
 
-            mockMvc.perform(get(BASE_URL + "/" + accountNumber))
+            mockMvc.perform(get(BASE_URL + "/" + accountNumber).with(authenticated("other-user-456", "ROLE_USER")))
                     .andExpect(status().isForbidden());
         }
     }
@@ -195,7 +178,7 @@ class AccountControllerIT {
             request.setAccountName("To Account");
             AccountDto toAccount = accountService.createAccount(USER_ID, EMAIL_ID, request);
 
-            mockMvc.perform(get(BASE_URL + "/validate-transfer")
+            mockMvc.perform(get(BASE_URL + "/validate-transfer").with(authenticated())
                             .param("fromAccountNumber", fromAccount.getAccountNumber().toString())
                             .param("toAccountNumber", toAccount.getAccountNumber().toString())
                             .param("userId", USER_ID))
@@ -220,7 +203,7 @@ class AccountControllerIT {
             updateRequest.setAccountNumber(createdAccount.getAccountNumber());
             updateRequest.setBalance(BigDecimal.valueOf(5000.00));
 
-            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber())
+            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andExpect(status().isOk());
@@ -245,14 +228,14 @@ class AccountControllerIT {
             request2.setAccountName("Checking");
             accountService.createAccount(USER_ID, EMAIL_ID, request2);
 
-            mockMvc.perform(get(BASE_URL + "/me"))
+            mockMvc.perform(get(BASE_URL + "/me").with(authenticated()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(2)));
         }
 
         @Test
         void testFetchAccountsForUser_NoAccounts() throws Exception {
-            mockMvc.perform(get(BASE_URL + "/me"))
+            mockMvc.perform(get(BASE_URL + "/me").with(authenticated()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(0)));
         }
@@ -262,18 +245,14 @@ class AccountControllerIT {
     class DeleteAccount{
 
         @Test
-        @WithMockUser(username = "admin", roles = "ADMIN")
         void testDeleteAccount_Success() throws Exception {
-            reset(securityService);
-            when(securityService.getCurrentUserId()).thenReturn(USER_ID);
-
             CreateAccountRequest createRequest = new CreateAccountRequest();
             createRequest.setAccountType(AccountType.SAVINGS);
             createRequest.setAccountName("Account to Delete");
 
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
-            mockMvc.perform(delete(BASE_URL + "/" + createdAccount.getAccountNumber()))
+            mockMvc.perform(delete(BASE_URL + "/" + createdAccount.getAccountNumber()).with(authenticated("admin", "ROLE_ADMIN")))
                     .andExpect(status().isOk());
 
             var accounts = accountRepository.findAll();
@@ -288,7 +267,7 @@ class AccountControllerIT {
 
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
-            mockMvc.perform(delete(BASE_URL + "/" + createdAccount.getAccountNumber()))
+            mockMvc.perform(delete(BASE_URL + "/" + createdAccount.getAccountNumber()).with(authenticated()))
                     .andExpect(status().isForbidden());
         }
     }
@@ -297,18 +276,14 @@ class AccountControllerIT {
     class MarkAccountFrozen{
 
         @Test
-        @WithMockUser(username = "admin", roles = "ADMIN")
         void testMarkAccountFrozen_Success() throws Exception {
-            reset(securityService);
-            when(securityService.getCurrentUserId()).thenReturn(USER_ID);
-
             CreateAccountRequest createRequest = new CreateAccountRequest();
             createRequest.setAccountType(AccountType.SAVINGS);
             createRequest.setAccountName("Account");
 
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
-            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber() + "/status"))
+            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber() + "/status").with(authenticated("admin", "ROLE_ADMIN")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("FROZEN"));
 
@@ -324,7 +299,7 @@ class AccountControllerIT {
 
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
-            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber() + "/status"))
+            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber() + "/status").with(authenticated()))
                     .andExpect(status().isForbidden());
         }
     }

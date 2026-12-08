@@ -1,11 +1,41 @@
-eureka:
-  client:
-    enabled: false
-  instance:
-    prefer-ip-address: true
-
+# Fail closed: PostgreSQL integration tests must supply dynamic container properties.
 spring:
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:1/petrosbank_test_required
+    username: isolated_test_required
+    password: isolated_test_required
+  flyway:
+    url: jdbc:postgresql://127.0.0.1:1/petrosbank_test_required
+    user: isolated_test_required
+    password: isolated_test_required
+    enabled: true
+    baseline-on-migrate: false
+    clean-disabled: true
+    validate-on-migrate: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  sql:
+    init:
+      mode: never
+  kafka:
+    bootstrap-servers: 127.0.0.1:1
+    listener:
+      auto-startup: false
+    producer:
+      properties:
+        max.block.ms: 1000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 1
   cloud:
+    discovery:
+      enabled: false
     service-registry:
       auto-registration:
         enabled: false
+eureka:
+  client:
+    enabled: false

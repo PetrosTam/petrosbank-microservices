@@ -1,5 +1,6 @@
 package com.backendev.userservice.integration.repository;
 
+import com.backendev.userservice.integration.PostgresIntegrationSupport;
 import com.backendev.userservice.entity.Roles;
 import com.backendev.userservice.entity.Users;
 import com.backendev.userservice.repository.RolesRepository;
@@ -8,15 +9,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
 
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
-class UsersRepositoryIT {@Autowired
-private UsersRepository usersRepository;
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(FlywayAutoConfiguration.class)
+class UsersRepositoryIT extends PostgresIntegrationSupport {
+
+    @Autowired
+    private UsersRepository usersRepository;
 
     @Autowired
     private RolesRepository rolesRepository;

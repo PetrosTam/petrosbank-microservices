@@ -75,7 +75,14 @@ Run the standard Maven test suite with JDK 25:
 mvn clean test
 ```
 
-The latest recorded baseline includes a successful standard test run and known integration test failures. Commit 67 passed isolated Docker startup and seven API smoke tests; full integration coverage remains outstanding. See the [testing guide](docs/TESTING.md) for the exact results, limitations, and safety requirements.
+Commit 68 passed 287 standard tests, five PostgreSQL Flyway migrations and two seven-check API smoke runs. The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
+
+```powershell
+mvn -B -ntp clean verify "-DskipITs=false"
+python scripts/check-test-reports.py
+```
+
+Docker must be running for full verification. See the [testing guide](docs/TESTING.md) for historical results, current test targets, and limitations; the new CI results require actual execution.
 
 ## Documentation
 

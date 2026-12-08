@@ -1,5 +1,6 @@
 package com.backendev.accountservice.integration.service;
 
+import com.backendev.accountservice.integration.PostgresIntegrationSupport;
 import com.backendev.accountservice.dto.AccountDetailsDto;
 import com.backendev.accountservice.dto.AccountDto;
 import com.backendev.accountservice.dto.AccountResponse;
@@ -23,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,8 +42,7 @@ import static org.mockito.Mockito.verify;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Transactional
 @Import(TestSecurityConfig.class)
-@ActiveProfiles("test")
-class AccountServiceIT {
+class AccountServiceIT extends PostgresIntegrationSupport {
 
     @Autowired
     private AccountService accountService;
@@ -285,7 +284,8 @@ class AccountServiceIT {
             accountService.deleteAccount(created.getAccountNumber());
 
             verify(accountEventPublisher, atLeastOnce()).publishAccountEvent(argThat(event ->
-                    "Account Deleted".equals(event.getEventType())
+                    "ACCOUNT DELETED".equals(event.getEventType())
+                            && "Account Deleted".equals(event.getSubject())
             ));
         }
 

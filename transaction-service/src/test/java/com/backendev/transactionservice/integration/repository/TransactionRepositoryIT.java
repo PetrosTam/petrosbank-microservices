@@ -1,5 +1,6 @@
 package com.backendev.transactionservice.integration.repository;
 
+import com.backendev.transactionservice.integration.PostgresIntegrationSupport;
 import com.backendev.transactionservice.entity.Transaction;
 import com.backendev.transactionservice.enums.TransactionStatus;
 import com.backendev.transactionservice.enums.TransactionType;
@@ -9,6 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration;
+
+import jakarta.persistence.EntityManager;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,11 +25,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
-class TransactionRepositoryIT {
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(FlywayAutoConfiguration.class)
+class TransactionRepositoryIT extends PostgresIntegrationSupport {
 
     @Autowired
     private TransactionRepository repository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private static final Long ACC_NUM_1 = 1234567890L;
     private static final Long ACC_NUM_2 = 9876543210L;
@@ -61,9 +74,20 @@ class TransactionRepositoryIT {
         repository.save(new Transaction("TXN-002", ACC_NUM_1, null, BigDecimal.valueOf(200),
                 TransactionType.DEPOSIT, TransactionStatus.SUCCESS, "T2", Instant.now(), null));
 
+        repository.flush();
+        // The entity's @CreationTimestamp controls INSERT timestamps. Set distinct, deterministic
+        // database values after INSERT, then clear the persistence context before querying.
+        assertEquals(1, jdbcTemplate.update("UPDATE transactions SET created_at = CAST(? AS TIMESTAMP WITH TIME ZONE) WHERE transaction_id = ?",
+                "2026-01-01T10:00:00Z", "TXN-001"));
+        assertEquals(1, jdbcTemplate.update("UPDATE transactions SET created_at = CAST(? AS TIMESTAMP WITH TIME ZONE) WHERE transaction_id = ?",
+                "2026-01-01T10:01:00Z", "TXN-002"));
+        entityManager.clear();
+
         List<Transaction> txns = repository.findAllByFromAccountNumberOrderByCreatedAtDesc(ACC_NUM_1);
         assertEquals(2, txns.size());
-        assertEquals("TXN-002", txns.get(0).getTransactionId()); // Most recent first
+        assertEquals("TXN-002", txns.get(0).getTransactionId());
+        assertEquals("TXN-001", txns.get(1).getTransactionId());
+        assertTrue(txns.get(0).getCreatedAt().isAfter(txns.get(1).getCreatedAt()));
     }
 
     @Test

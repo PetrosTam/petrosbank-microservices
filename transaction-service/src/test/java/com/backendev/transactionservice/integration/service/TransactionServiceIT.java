@@ -1,5 +1,6 @@
 package com.backendev.transactionservice.integration.service;
 
+import com.backendev.transactionservice.integration.PostgresIntegrationSupport;
 import com.backendev.transactionservice.dto.AccountBalanceInfo;
 import com.backendev.transactionservice.dto.TransactionInfo;
 import com.backendev.transactionservice.dto.TransactionRequest;
@@ -21,7 +22,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,8 +40,7 @@ import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Transactional
-@ActiveProfiles("test")
-class TransactionServiceIT {
+class TransactionServiceIT extends PostgresIntegrationSupport {
 
     @Autowired
     private TransactionService transactionService;
@@ -256,7 +255,7 @@ class TransactionServiceIT {
         void shouldThrowException_whenNoTransactionsExist() {
             assertThatThrownBy(() -> transactionService.fetchTransactionsByAccount(99999L))
                     .isInstanceOf(InvalidAccountException.class)
-                    .hasMessageContaining("Account number does not exists");
+                    .hasMessage("Account number does not exist: 99999");
         }
 
         @Test

@@ -1,5 +1,6 @@
 package com.backendev.userservice.integration.service;
 
+import com.backendev.userservice.integration.PostgresIntegrationSupport;
 import com.backendev.userservice.dto.UserDTO;
 import com.backendev.userservice.dto.UserProfileDTO;
 import com.backendev.userservice.dto.UserRegistrationRequest;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,8 +33,7 @@ import static org.mockito.Mockito.verify;
 
 @SpringBootTest
 @Transactional
-@ActiveProfiles("test")
-class UsersServiceIT {
+class UsersServiceIT extends PostgresIntegrationSupport {
 
     @Autowired
     private UsersService usersService;
