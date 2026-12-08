@@ -1,0 +1,90 @@
+# Architecture
+
+[Documentation index](README.md)
+
+## Overview
+
+This project demonstrates a modular banking backend using a microservices architecture.
+
+The system includes separate services for users, accounts, transactions, notifications, service discovery, and API gateway routing. Each main business service owns its own PostgreSQL database and communicates through REST APIs and Kafka events.
+
+The project includes practical enterprise backend features such as:
+
+- Central API Gateway entry point
+- Eureka service discovery
+- JWT authentication
+- Refresh token authentication flow
+- Role-based endpoint protection
+- Per-service PostgreSQL databases
+- Kafka-based event communication
+- Correlation ID propagation
+- Request and response tracing logs
+- Request duration logging
+- Consistent structured error responses
+- Spring Boot Actuator health and info metadata
+- Docker Compose local infrastructure
+
+## System diagram
+
+![System Architecture](assets/banking-app-architecture.png)
+
+## Services
+
+| Service | Port | Responsibility |
+|---|---:|---|
+| API Gateway | `8080` | Central entry point and route forwarding |
+| User Service | `8081` | Registration, login, JWT issuance, refresh tokens, user profiles |
+| Account Service | `8082` | Account creation, account limits, account status, balance ownership |
+| Transaction Service | `8083` | Deposits, withdrawals, transfers, balance lookup, transaction history |
+| Notification Service | `8084` | Consumes Kafka events and prepares notification workflows |
+| Eureka Server | `8761` | Service registry and discovery |
+| Kafka | `9092` / internal | Event streaming |
+| PostgreSQL Databases | 5433-5436 (host) | Separate database per service |
+
+## Tech Stack
+
+### Backend
+
+- Java 17
+- Spring Boot
+- Spring Security
+- Spring Cloud Gateway
+- Spring Cloud Netflix Eureka
+- Spring Data JPA
+- Hibernate
+- Maven
+
+### Authentication
+
+- JWT access tokens
+- Refresh tokens
+- Role-based access control
+
+### Data
+
+- PostgreSQL
+- Database-per-service pattern
+
+### Messaging
+
+- Apache Kafka
+- Zookeeper
+- Spring Kafka
+
+### Infrastructure
+
+- Docker
+- Docker Compose
+- Eureka Service Discovery
+- API Gateway
+
+### Observability
+
+- Spring Boot Actuator
+- Health endpoints
+- Info metadata
+- Correlation ID logging
+- Request duration logging
+- Structured error responses
+
+Redis 7.4 infrastructure is included in Compose; the token blacklist implementation remains planned. The diagram represents the baseline topology. See [Roadmap](ROADMAP.md) for future changes.
