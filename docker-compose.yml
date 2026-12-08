@@ -1,40 +1,48 @@
+# Local development only. Do not select the legacy banking-app-main project.
+name: petrosbank-v2
+
 services:
-
-  # Zookeeper
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.5.0
-    container_name: zookeeper
-    restart: unless-stopped
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    networks:
-      - microservices-network
-
-  # Kafka
+  # Single-node KRaft broker/controller (not a highly available cluster).
   kafka:
-    image: confluentinc/cp-kafka:7.5.0
-    container_name: kafka
+    image: apache/kafka:4.4.0
     restart: unless-stopped
-    depends_on:
-      - zookeeper
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      CLUSTER_ID: 'eENTkTVHRwe43ClaozXxFg'
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:29093'
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:29093
       KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      KAFKA_HEAP_OPTS: '-Xms256m -Xmx512m'
+      # Apache Kafka advisory: mitigate CVE-2026-114938 in the bundled JVM.
+      KAFKA_OPTS: '-XX:-UseBASE64Intrinsics'
+    volumes:
+      - kafka_kraft_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:29092", "--list"]
+      interval: 15s
+      timeout: 15s
+      retries: 12
+      start_period: 45s
     networks:
       - microservices-network
 
   # Redis
   redis:
-    image: redis:7.4-alpine
-    container_name: redis
+    image: ${REDIS_IMAGE:-redis:8.12.2-alpine}
     restart: unless-stopped
     command:
       - redis-server
@@ -45,7 +53,7 @@ services:
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
-      - redis_data:/data
+      - redis8_data:/data
     healthcheck:
       test: [ "CMD", "redis-cli", "ping" ]
       interval: 5s
@@ -60,10 +68,9 @@ services:
     build:
       context: ./eureka-server
       dockerfile: dockerfile
-    container_name: eureka-server
     restart: unless-stopped
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8761/actuator/health" ]
       interval: 10s
@@ -78,10 +85,9 @@ services:
     build:
       context: ./api-gateway
       dockerfile: dockerfile
-    container_name: api-gateway
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka-server:8761/eureka/
@@ -90,8 +96,20 @@ services:
       - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
       - EUREKA_INSTANCE_HOSTNAME=api-gateway
     depends_on:
+      user-service:
+        condition: service_healthy
+      account-service:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
       eureka-server:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     networks:
       - microservices-network
 
@@ -100,12 +118,11 @@ services:
     build:
       context: ./user-service
       dockerfile: dockerfile
-    container_name: user-service
     restart: unless-stopped
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - JWT_ACCESS_TOKEN_EXPIRATION_MS=${JWT_ACCESS_TOKEN_EXPIRATION_MS:-900000}
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
@@ -113,8 +130,8 @@ services:
       - SPRING_DATA_REDIS_TIMEOUT=2s
       - SPRING_PROFILES_ACTIVE=docker
       - SPRING_DATASOURCE_URL=jdbc:postgresql://user-db:5432/usersdb
-      - SPRING_DATASOURCE_USERNAME=${DB_USER}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASS}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER:?Set DB_USER in .env}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASS:?Set DB_PASS in .env}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka-server:8761/eureka/
       - EUREKA_CLIENT_REGISTER_WITH_EUREKA=true
@@ -123,28 +140,39 @@ services:
       - EUREKA_INSTANCE_HOSTNAME=user-service
     depends_on:
       user-db:
-        condition: service_started
+        condition: service_healthy
       kafka:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     networks:
       - microservices-network
 
   user-db:
-    image: postgres:15
-    container_name: user-db
+    image: postgres:18.7
     restart: unless-stopped
     environment:
       POSTGRES_DB: usersdb
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASS:?Set DB_PASS in .env}
     volumes:
-      - user_db_data:/var/lib/postgresql/data
+      - user_db18_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     networks:
       - microservices-network
 
@@ -153,20 +181,19 @@ services:
     build:
       context: ./account-service
       dockerfile: dockerfile
-    container_name: account-service
     restart: unless-stopped
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     environment:
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_CONNECT_TIMEOUT=2s
       - SPRING_DATA_REDIS_TIMEOUT=2s
       - SPRING_PROFILES_ACTIVE=docker
       - SPRING_DATASOURCE_URL=jdbc:postgresql://account-db:5432/accountdb
-      - SPRING_DATASOURCE_USERNAME=${DB_USER}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASS}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER:?Set DB_USER in .env}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASS:?Set DB_PASS in .env}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka-server:8761/eureka/
       - EUREKA_CLIENT_REGISTER_WITH_EUREKA=true
@@ -175,28 +202,39 @@ services:
       - EUREKA_INSTANCE_HOSTNAME=account-service
     depends_on:
       account-db:
-        condition: service_started
+        condition: service_healthy
       kafka:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     networks:
       - microservices-network
 
   account-db:
-    image: postgres:15
-    container_name: account-db
+    image: postgres:18.7
     restart: unless-stopped
     environment:
       POSTGRES_DB: accountdb
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASS:?Set DB_PASS in .env}
     volumes:
-      - account_db_data:/var/lib/postgresql/data
+      - account_db18_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     networks:
       - microservices-network
 
@@ -205,20 +243,19 @@ services:
     build:
       context: ./transaction-service
       dockerfile: dockerfile
-    container_name: transaction-service
     restart: unless-stopped
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     environment:
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_CONNECT_TIMEOUT=2s
       - SPRING_DATA_REDIS_TIMEOUT=2s
       - SPRING_PROFILES_ACTIVE=docker
       - SPRING_DATASOURCE_URL=jdbc:postgresql://transaction-db:5432/transactiondb
-      - SPRING_DATASOURCE_USERNAME=${DB_USER}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASS}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER:?Set DB_USER in .env}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASS:?Set DB_PASS in .env}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka-server:8761/eureka/
       - EUREKA_CLIENT_REGISTER_WITH_EUREKA=true
@@ -227,28 +264,39 @@ services:
       - EUREKA_INSTANCE_HOSTNAME=transaction-service
     depends_on:
       transaction-db:
-        condition: service_started
+        condition: service_healthy
       kafka:
-        condition: service_started
+        condition: service_healthy
       redis:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     networks:
       - microservices-network
 
   transaction-db:
-    image: postgres:15
-    container_name: transaction-db
+    image: postgres:18.7
     restart: unless-stopped
     environment:
       POSTGRES_DB: transactiondb
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASS:?Set DB_PASS in .env}
     volumes:
-      - transaction_db_data:/var/lib/postgresql/data
+      - transaction_db18_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     networks:
       - microservices-network
 
@@ -257,51 +305,69 @@ services:
     build:
       context: ./notification-service
       dockerfile: dockerfile
-    container_name: notification-service
     restart: unless-stopped
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     environment:
       - SPRING_PROFILES_ACTIVE=docker
       - SPRING_DATASOURCE_URL=jdbc:postgresql://notification-db:5432/notificationdb
-      - SPRING_DATASOURCE_USERNAME=${DB_USER}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASS}
+      - SPRING_DATASOURCE_USERNAME=${DB_USER:?Set DB_USER in .env}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASS:?Set DB_PASS in .env}
       - SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka-server:8761/eureka/
       - EUREKA_CLIENT_REGISTER_WITH_EUREKA=true
       - EUREKA_CLIENT_FETCH_REGISTRY=true
       - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
       - EUREKA_INSTANCE_HOSTNAME=notification-service
-      - MAIL_USERNAME=${MAIL_USERNAME}
-      - MAIL_PASSWORD=${MAIL_PASSWORD}
+      - MAIL_USERNAME=${MAIL_USERNAME:-dummy@example.invalid}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-dummy}
+      - SPRING_MAIL_HOST=${MAIL_HOST:-smtp.gmail.com}
+      - SPRING_MAIL_PORT=${MAIL_PORT:-587}
+      - SPRING_MAIL_PROPERTIES_MAIL_SMTP_CONNECTIONTIMEOUT=2000
+      - SPRING_MAIL_PROPERTIES_MAIL_SMTP_TIMEOUT=2000
+      - SPRING_MAIL_PROPERTIES_MAIL_SMTP_WRITETIMEOUT=2000
     depends_on:
+      notification-db:
+        condition: service_healthy
       eureka-server:
         condition: service_healthy
       kafka:
-        condition: service_started
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
     networks:
       - microservices-network
 
   notification-db:
-    image: postgres:15
-    container_name: notification-db
+    image: postgres:18.7
     restart: unless-stopped
     environment:
       POSTGRES_DB: notificationdb
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASS:?Set DB_PASS in .env}
     volumes:
-      - notification_db_data:/var/lib/postgresql/data
+      - notification_db18_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5436:5432"
     networks:
       - microservices-network
 volumes:
-  user_db_data:
-  account_db_data:
-  transaction_db_data:
-  notification_db_data:
-  redis_data:
+  user_db18_data:
+  account_db18_data:
+  transaction_db18_data:
+  notification_db18_data:
+  redis8_data:
+  kafka_kraft_data:
 
 networks:
   microservices-network:

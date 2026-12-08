@@ -38,7 +38,7 @@ The project includes practical enterprise backend features such as:
 | Transaction Service | `8083` | Deposits, withdrawals, transfers, balance lookup, transaction history |
 | Notification Service | `8084` | Consumes Kafka events and prepares notification workflows |
 | Eureka Server | `8761` | Service registry and discovery |
-| Kafka | `9092` / internal | Event streaming |
+| Kafka (KRaft) | `9092` / `29092` internal | Event streaming |
 | PostgreSQL Databases | 5433-5436 (host) | Separate database per service |
 
 ## Tech Stack
@@ -68,7 +68,7 @@ The project includes practical enterprise backend features such as:
 ### Messaging
 
 - Apache Kafka
-- Zookeeper
+- KRaft combined broker/controller (single-node development topology)
 - Spring Kafka
 
 ### Infrastructure
@@ -87,4 +87,4 @@ The project includes practical enterprise backend features such as:
 - Request duration logging
 - Structured error responses
 
-Redis 7.4 infrastructure is included in Compose; the token blacklist implementation remains planned. The diagram represents the baseline topology. See [Roadmap](ROADMAP.md) for future changes.
+Redis 8.12 infrastructure is included in Compose; the token blacklist implementation remains planned. The diagram represents the historical baseline topology, not the current KRaft deployment. See [Roadmap](ROADMAP.md) for future changes.

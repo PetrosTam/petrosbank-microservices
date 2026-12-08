@@ -199,7 +199,9 @@ foreach ($container in $containers) {
     $logResult =
         Invoke-DockerCommand `
             -Arguments @(
+                "compose",
                 "logs",
+                "--no-color",
                 "--tail",
                 $Tail.ToString(),
                 $container

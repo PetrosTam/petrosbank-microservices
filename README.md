@@ -34,9 +34,9 @@ See the [architecture guide](docs/ARCHITECTURE.md) for additional details.
 | Area | Technologies |
 |---|---|
 | Backend | Java 25 LTS, Spring Boot 4.2.0, Spring Security, Spring Cloud 2026.0.0, Maven |
-| Persistence | PostgreSQL 15, Spring Data JPA, Hibernate |
-| Messaging | Apache Kafka, Spring Kafka, ZooKeeper (legacy topology) |
-| Infrastructure | Docker Compose, Eureka, Spring Cloud Gateway, Redis 7.4 |
+| Persistence | PostgreSQL 18.7, Spring Data JPA, Hibernate |
+| Messaging | Apache Kafka 4.4.0 (KRaft), Spring Kafka |
+| Infrastructure | Docker Compose, Eureka, Spring Cloud Gateway, Redis 8.12 |
 | Testing | JUnit, Mockito, Spring Boot Test, H2, JaCoCo |
 | Diagnostics | Spring Boot Actuator, correlation IDs, application logs |
 
@@ -57,7 +57,7 @@ Set a new local JWT secret and review the database and mail settings in `.env` b
 ```powershell
 mvn clean package "-DskipTests"
 docker compose config --quiet
-docker compose up -d --build
+docker compose up -d --build --wait --wait-timeout 300
 docker compose ps
 ```
 
@@ -91,6 +91,8 @@ The latest recorded baseline includes a successful standard test run and known i
 | [Testing](docs/TESTING.md) | Test baseline, readiness and smoke scripts |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnostic workflows |
 | [Roadmap](docs/ROADMAP.md) | Implemented improvements and planned work |
+
+The local Compose project is `petrosbank-v2`, with fresh versioned data volumes. Existing legacy databases and Kafka data are not migrated automatically. See [Getting started](docs/GETTING_STARTED.md) before starting the upgraded stack.
 
 ## License
 

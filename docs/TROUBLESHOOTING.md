@@ -9,7 +9,7 @@ It covers:
 - Correlation ID tracing
 - API Gateway and Eureka discovery errors
 - PostgreSQL connectivity
-- Kafka and Zookeeper problems
+- Kafka KRaft problems
 - JWT authentication failures
 - Container rebuilds and restarts
 
@@ -69,11 +69,11 @@ A healthy environment should normally show the required containers as running.
 Check the state of a specific container:
 
 ```powershell
-docker inspect user-service `
+docker inspect (docker compose ps -q user-service) `
     --format 'Status={{.State.Status}} Restarting={{.State.Restarting}} ExitCode={{.State.ExitCode}} RestartCount={{.RestartCount}}'
 ```
 
-Replace `user-service` with another container name when required.
+Replace `user-service` with another Compose service name when required. Use `docker compose ps -q <service>` to resolve its current container ID.
 
 Examples:
 
@@ -93,11 +93,11 @@ A growing restart count indicates that the container may be repeatedly crashing.
 Check the configured health status:
 
 ```powershell
-docker inspect user-service `
+docker inspect (docker compose ps -q user-service) `
     --format '{{json .State.Health}}'
 ```
 
-Some containers may not have a Docker health check configured. In that case, inspect their logs and Spring Boot health endpoint instead.
+All 12 services have health checks in the upgraded Compose configuration. Check logs and Spring Boot health endpoints if readiness fails.
 
 ---
 
@@ -106,19 +106,19 @@ Some containers may not have a Docker health check configured. In that case, ins
 View the latest logs from a service:
 
 ```powershell
-docker logs user-service --tail 500
+docker compose logs --tail 500 user-service
 ```
 
 View logs generated during the last ten minutes:
 
 ```powershell
-docker logs user-service --since 10m
+docker compose logs --since 10m user-service
 ```
 
 Follow logs in real time:
 
 ```powershell
-docker logs user-service --follow --tail 100
+docker compose logs --follow --tail 100 user-service
 ```
 
 Press `Ctrl + C` to stop following the logs.
@@ -154,7 +154,7 @@ To inspect surrounding lines directly:
 ```powershell
 $correlationId = "your-complete-correlation-id"
 
-docker logs user-service --tail 2000 2>&1 |
+docker compose logs --tail 2000 user-service 2>&1 |
     Select-String `
         -Pattern ([regex]::Escape($correlationId)) `
         -Context 10,20
@@ -176,7 +176,7 @@ Surrounding context is useful when an exception stack trace does not repeat the 
 Search one service for common failure patterns:
 
 ```powershell
-docker logs user-service --tail 2000 2>&1 |
+docker compose logs --tail 2000 user-service 2>&1 |
     Select-String `
         -Pattern "ERROR|WARN|Exception|Caused by|failed|status=5\d{2}"
 ```
@@ -196,7 +196,7 @@ foreach ($container in $containers) {
     Write-Host ""
     Write-Host "[$container]" -ForegroundColor Yellow
 
-    docker logs $container --tail 1000 2>&1 |
+    docker compose logs --tail 1000 $container 2>&1 |
         Select-String `
             -Pattern "ERROR|WARN|Exception|Caused by|failed|status=5\d{2}"
 }
@@ -222,13 +222,13 @@ Failed to configure a DataSource
 Inspect the beginning and end of the affected service logs:
 
 ```powershell
-docker logs user-service --tail 1000
+docker compose logs --tail 1000 user-service
 ```
 
 Check the container exit code:
 
 ```powershell
-docker inspect user-service `
+docker inspect (docker compose ps -q user-service) `
     --format 'ExitCode={{.State.ExitCode}} Error={{.State.Error}}'
 ```
 
@@ -265,9 +265,9 @@ Check:
 
 ```powershell
 docker compose ps
-docker logs api-gateway --tail 500
-docker logs eureka-server --tail 500
-docker logs user-service --tail 500
+docker compose logs --tail 500 api-gateway
+docker compose logs --tail 500 eureka-server
+docker compose logs --tail 500 user-service
 ```
 
 Replace `user-service` with the service involved in the failed route.
@@ -313,16 +313,16 @@ First check the containers:
 docker compose ps
 ```
 
-Then inspect the PostgreSQL logs using the container name shown by `docker compose ps`:
+Then inspect PostgreSQL logs using the Compose service name:
 
 ```powershell
-docker logs <postgres-container-name> --tail 500
+docker compose logs --tail 500 user-db
 ```
 
 Inspect the affected Spring Boot service:
 
 ```powershell
-docker logs user-service --tail 1000
+docker compose logs --tail 1000 user-service
 ```
 
 Verify:
@@ -347,7 +347,7 @@ The `-v` option permanently removes Compose-managed volumes and may delete local
 
 ---
 
-## 9. Kafka and Zookeeper Problems
+## 9. Kafka KRaft Problems
 
 Common Kafka errors include:
 
@@ -366,22 +366,22 @@ Check the relevant containers:
 docker compose ps
 ```
 
-Inspect Kafka and Zookeeper logs:
+Inspect Kafka logs:
 
 ```powershell
-docker logs <kafka-container-name> --tail 500
-docker logs <zookeeper-container-name> --tail 500
+docker compose logs --tail 500 kafka
+docker compose exec -T kafka /opt/kafka/bin/kafka-metadata-quorum.sh --bootstrap-server kafka:29092 describe --status
 ```
 
 Inspect the application service producing or consuming messages:
 
 ```powershell
-docker logs notification-service --tail 1000
+docker compose logs --tail 1000 notification-service
 ```
 
 Verify:
 
-- Kafka and Zookeeper are running
+- Kafka is healthy and its KRaft quorum is available
 - The Kafka bootstrap-server hostname matches the Docker Compose service name
 - Topics are created or auto-creation is enabled
 - Producers and consumers use compatible serializers
@@ -390,8 +390,7 @@ Verify:
 Restart dependencies first:
 
 ```powershell
-docker compose restart <zookeeper-service-name>
-docker compose restart <kafka-service-name>
+docker compose restart kafka
 docker compose restart notification-service
 ```
 
@@ -415,8 +414,8 @@ Refresh token rejected
 Check Gateway and User Service logs:
 
 ```powershell
-docker logs api-gateway --tail 1000
-docker logs user-service --tail 1000
+docker compose logs --tail 1000 api-gateway
+docker compose logs --tail 1000 user-service
 ```
 
 Search using the request correlation ID:
@@ -589,16 +588,16 @@ The `diagnostics` directory should not be committed if it may contain tokens, em
 docker compose ps
 
 # View recent service logs
-docker logs user-service --tail 500
+docker compose logs --tail 500 user-service
 
 # Follow service logs
-docker logs user-service --follow --tail 100
+docker compose logs --follow --tail 100 user-service
 
 # View logs from the last ten minutes
-docker logs user-service --since 10m
+docker compose logs --since 10m user-service
 
 # Inspect container status and restart count
-docker inspect user-service `
+docker inspect (docker compose ps -q user-service) `
     --format 'Status={{.State.Status}} ExitCode={{.State.ExitCode}} RestartCount={{.RestartCount}}'
 
 # Restart one service

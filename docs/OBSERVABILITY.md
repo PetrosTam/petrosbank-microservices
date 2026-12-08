@@ -90,10 +90,10 @@ Invoke-RestMethod `
 Check logs:
 
 ```bash
-docker logs api-gateway --tail 100
-docker logs user-service --tail 100
-docker logs account-service --tail 100
-docker logs transaction-service --tail 100
+docker compose logs --tail 100 api-gateway
+docker compose logs --tail 100 user-service
+docker compose logs --tail 100 account-service
+docker compose logs --tail 100 transaction-service
 ```
 
 ### Clean production-style logs
@@ -286,13 +286,13 @@ The correlation log-search script provides a filtered view of the request flow. 
 View the latest logs for a specific service:
 
 ```powershell
-docker logs user-service --tail 500
+docker compose logs --tail 500 user-service
 ```
 
 Follow logs in real time while executing a request from another terminal:
 
 ```powershell
-docker logs user-service --follow --tail 100
+docker compose logs --follow --tail 100 user-service
 ```
 
 Search for a correlation ID together with the surrounding log lines:
@@ -300,7 +300,7 @@ Search for a correlation ID together with the surrounding log lines:
 ```powershell
 $correlationId = "your-complete-correlation-id"
 
-docker logs user-service --tail 2000 2>&1 |
+docker compose logs --tail 2000 user-service 2>&1 |
     Select-String `
         -Pattern ([regex]::Escape($correlationId)) `
         -Context 10,20
@@ -309,7 +309,7 @@ docker logs user-service --tail 2000 2>&1 |
 View warnings, errors, exceptions, and server failures:
 
 ```powershell
-docker logs user-service --tail 2000 2>&1 |
+docker compose logs --tail 2000 user-service 2>&1 |
     Select-String `
         -Pattern "ERROR|WARN|Exception|Caused by|failed|status=5\d{2}"
 ```

@@ -1,0 +1,4 @@
+**
+!dockerfile
+!target/
+!target/*.jar
