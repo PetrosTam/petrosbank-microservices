@@ -51,7 +51,7 @@ The Transaction Service handles all monetary operations within the Banking App e
         driver-class-name: org.postgresql.Driver
       jpa:
         hibernate:
-          ddl-auto: update
+          ddl-auto: validate
         properties:
           hibernate:
             dialect: org.hibernate.dialect.PostgreSQLDialect

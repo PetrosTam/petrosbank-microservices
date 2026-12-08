@@ -51,7 +51,7 @@ The Account Service is responsible for managing user bank accounts and balances 
         driver-class-name: org.postgresql.Driver
       jpa:
         hibernate:
-          ddl-auto: update
+          ddl-auto: validate
         properties:
           hibernate:
             dialect: org.hibernate.dialect.PostgreSQLDialect

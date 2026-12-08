@@ -33,13 +33,17 @@ mvn clean test
 
 Close the IDE or disable its concurrent build if generated mapper classes conflict with Maven. Read per-module reports under `target/surefire-reports` and retain logs for comparison.
 
+## Flyway migration tests
+
+Four `FlywayMigrationTest` classes run actual migration resources against isolated H2 databases. They check initial migration, validation, repeat migration (zero pending), required tables and role data, and refusal to baseline a non-empty unmanaged schema. Run the standard reactor with JDK 25. Verify the four PostgreSQL migration histories and Hibernate validation in a fresh Compose project, then restart on the same volumes and rerun API smoke tests. See [Database migrations](DATABASE_MIGRATIONS.md). H2 is not a PostgreSQL compatibility guarantee.
+
 ## Integration test safety
 
 Some existing tests clear database tables during setup. Do not run them against a database containing data you want to keep. A disposable test environment with explicitly isolated databases, controlled credentials and messaging dependencies is required. H2 is useful for a preliminary baseline but does not replace PostgreSQL integration tests. A repeatable Testcontainers-based setup and reliable test fixtures are planned.
 
 ## Runtime diagnostic scripts
 
-The following instructions were moved from the earlier project README. Example output is illustrative. Run these commands from the repository root against an intentional local development environment, not production. API smoke tests can create or modify application data; use disposable accounts and databases. Runtime smoke tests have not been reverified after the December environment upgrade.
+The following instructions were moved from the earlier project README. Example output is illustrative. Run these commands from the repository root against an intentional local development environment, not production. API smoke tests can create or modify application data; use disposable accounts and databases. Commit 67 passed seven API smoke tests on the upgraded local stack; rerun after schema changes.
 
 ## Local Health Check Script
 

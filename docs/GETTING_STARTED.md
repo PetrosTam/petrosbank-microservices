@@ -20,6 +20,8 @@ Review [Configuration](CONFIGURATION.md) before starting containers. Generate a 
 
 ## Start and inspect
 
+For the Flyway-managed stack, start with a fresh project and empty database volumes. Do not reuse Hibernate-initialized databases without the explicit adoption procedure described in [Database migrations](DATABASE_MIGRATIONS.md).
+
 ```powershell
 mvn clean package "-DskipTests"
 docker compose config --quiet

@@ -47,7 +47,7 @@ Handles user registration, authentication, and profile management for the Bankin
         driver-class-name: org.postgresql.Driver
       jpa:
         hibernate:
-          ddl-auto: update
+          ddl-auto: validate
         properties:
           hibernate:
             dialect: org.hibernate.dialect.PostgreSQLDialect

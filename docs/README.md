@@ -9,6 +9,7 @@ These guides describe the Java 25 / Spring Boot 4.2 build configuration and reta
 | [Architecture](ARCHITECTURE.md) | Overview, service responsibilities, technology stack |
 | [Getting started](GETTING_STARTED.md) | Local setup, starting and stopping the stack |
 | [Configuration](CONFIGURATION.md) | Environment variables and local secrets |
+| [Database migrations](DATABASE_MIGRATIONS.md) | Flyway schemas, validation and safe adoption |
 | [API reference](API_REFERENCE.md) | Routes and example workflow |
 | [Authentication](AUTHENTICATION.md) | Registration, login, refresh and logout |
 | [Observability](OBSERVABILITY.md) | Actuator, correlation IDs, structured errors and log search |

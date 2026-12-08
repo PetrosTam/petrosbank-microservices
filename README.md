@@ -34,13 +34,13 @@ See the [architecture guide](docs/ARCHITECTURE.md) for additional details.
 | Area | Technologies |
 |---|---|
 | Backend | Java 25 LTS, Spring Boot 4.2.0, Spring Security, Spring Cloud 2026.0.0, Maven |
-| Persistence | PostgreSQL 18.7, Spring Data JPA, Hibernate |
+| Persistence | PostgreSQL 18.7, Spring Data JPA, Hibernate, Flyway |
 | Messaging | Apache Kafka 4.4.0 (KRaft), Spring Kafka |
 | Infrastructure | Docker Compose, Eureka, Spring Cloud Gateway, Redis 8.12 |
 | Testing | JUnit, Mockito, Spring Boot Test, H2, JaCoCo |
 | Diagnostics | Spring Boot Actuator, correlation IDs, application logs |
 
-The Maven reactor targets Java 25 and uses a shared Spring Boot parent and Spring Cloud BOM. Runtime verification and integration-test remediation remain outstanding.
+The Maven reactor targets Java 25 and uses a shared Spring Boot parent and Spring Cloud BOM. Integration-test remediation and full production validation remain outstanding.
 
 ## Getting started
 
@@ -75,7 +75,7 @@ Run the standard Maven test suite with JDK 25:
 mvn clean test
 ```
 
-The latest recorded baseline includes a successful standard test run and known integration test failures. Full PostgreSQL/Kafka integration and runtime smoke verification remain outstanding. See the [testing guide](docs/TESTING.md) for the exact results, limitations, and safety requirements.
+The latest recorded baseline includes a successful standard test run and known integration test failures. Commit 67 passed isolated Docker startup and seven API smoke tests; full integration coverage remains outstanding. See the [testing guide](docs/TESTING.md) for the exact results, limitations, and safety requirements.
 
 ## Documentation
 
@@ -85,6 +85,7 @@ The latest recorded baseline includes a successful standard test run and known i
 | [Architecture](docs/ARCHITECTURE.md) | Service boundaries and technology stack |
 | [Getting started](docs/GETTING_STARTED.md) | Local setup and lifecycle commands |
 | [Configuration](docs/CONFIGURATION.md) | Environment variables and credentials |
+| [Database migrations](docs/DATABASE_MIGRATIONS.md) | Versioned schemas and safe database adoption |
 | [API reference](docs/API_REFERENCE.md) | Gateway routes and example requests |
 | [Authentication](docs/AUTHENTICATION.md) | JWT and refresh-token lifecycle |
 | [Observability](docs/OBSERVABILITY.md) | Actuator, tracing, error responses and logs |

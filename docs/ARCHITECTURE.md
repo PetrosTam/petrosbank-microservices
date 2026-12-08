@@ -64,6 +64,7 @@ The project includes practical enterprise backend features such as:
 
 - PostgreSQL
 - Database-per-service pattern
+- Flyway versioned migrations per database-backed service
 
 ### Messaging
 
