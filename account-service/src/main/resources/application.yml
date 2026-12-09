@@ -54,7 +54,7 @@ eureka:
 
 logging:
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [account-service] [correlationId=%X{correlationId:-N/A}] [%thread] %logger{36} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [account-service] [correlationId=%X{correlationId:-N/A}] [traceId=%X{trace_id:-N/A}] [spanId=%X{span_id:-N/A}] [%thread] %logger{36} - %msg%n"
   level:
     org:
       springframework:
@@ -64,6 +64,9 @@ logging:
     com.netflix.discovery: WARN
 
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
   endpoints:
     web:
       exposure:

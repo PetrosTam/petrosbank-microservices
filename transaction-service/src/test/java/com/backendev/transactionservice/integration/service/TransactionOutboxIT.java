@@ -58,6 +58,28 @@ class TransactionOutboxIT extends PostgresIntegrationSupport {
         when(securityService.getCurrentUserEmail()).thenReturn("outbox@example.invalid");
     }
 
+    @Test void metricsReflectDurablePendingRetryAndDeliveredState() {
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        try {
+            new com.backendev.transactionservice.monitoring.DeliveryQueueMetrics(jdbc).bindTo(registry);
+            var pending = registry.get("petrosbank.delivery.pending").tag("queue", "transaction_outbox").gauge();
+            var retrying = registry.get("petrosbank.delivery.retrying").tag("queue", "transaction_outbox").gauge();
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+            money.deposit("metrics", request());
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+            jdbc.update("UPDATE transaction_outbox SET attempts = 1");
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, retrying.value());
+            jdbc.update("UPDATE transaction_outbox SET published_at = clock_timestamp()");
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+        } finally {
+            registry.close();
+        }
+    }
+
     @Test void moneyCommitsOneStableEventAndReplayDoesNotEnqueueAgain() {
         var response = money.deposit("same", request());
         assertThat(money.deposit("same", request()).getTransactionId()).isEqualTo(response.getTransactionId());

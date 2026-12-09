@@ -19,11 +19,16 @@ eureka:
     eviction-interval-timer-in-ms: 5000
 
 logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [eureka-server] [correlationId=%X{correlationId:-N/A}] [traceId=%X{trace_id:-N/A}] [spanId=%X{span_id:-N/A}] [%thread] %logger{36} - %msg%n"
   level:
     com.netflix.eureka: INFO
     com.netflix.discovery: INFO
 
 management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
   endpoints:
     web:
       exposure:

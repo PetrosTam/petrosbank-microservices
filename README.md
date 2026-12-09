@@ -75,7 +75,7 @@ Run the standard Maven test suite with JDK 25:
 mvn clean test
 ```
 
-Commit 69 passed 482 tests (287 standard and 195 integration) on Windows and GitHub Actions. The authorization changes target 501 tests, pending execution. The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
+Commit 72 passed 619 tests (341 standard and 278 integration) locally and GitHub Actions passed. Patch 73A and its test compatibility correction passed 627 tests (346 standard and 281 integration) and 111 local runtime checks. Patch 73B also passed 147 local runtime checks and 16 Prometheus alert assertions. The optional monitoring and distributed tracing stacks are documented in [Observability](docs/OBSERVABILITY.md). The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
 
 ```powershell
 mvn -B -ntp clean verify "-DskipITs=false"

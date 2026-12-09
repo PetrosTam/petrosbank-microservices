@@ -40,7 +40,51 @@ Transaction service request completed. correlationId=abc-123, method=GET, path=/
 
 ### Management endpoints
 
-Only `/actuator/health` is exposed in the local stack; health details are hidden. The former `/actuator/info`, `/actuator/env`, `/actuator/metrics` and Gateway management endpoints are no longer public. See [Authorization boundaries](AUTHORIZATION.md). Authenticated monitoring and metrics exposure will be designed in the observability phase.
+The default local stack exposes only `/actuator/health`; health details are hidden. The opt-in overlay moves health and `/actuator/prometheus` to port 9091 inside each application container without publishing that port. `/actuator/info`, `/actuator/env`, `/actuator/metrics`, and other management endpoints remain unavailable. See [Authorization boundaries](AUTHORIZATION.md).
+
+### Metrics instrumentation (73A)
+
+All six services use the Boot-managed Micrometer Prometheus registry. Standard meters include JVM, process and HTTP observations where available. Application names are common tags. The two delivery services also expose these durable gauges:
+
+| Prometheus metric | Meaning |
+|---|---|
+| `petrosbank_delivery_pending` | Rows not yet acknowledged (pending, including retries) |
+| `petrosbank_delivery_retrying` | Pending rows with `attempts > 0` |
+
+The `queue` label is one of `transaction_outbox`, `balance_projection`, `notification_inbox`. A gauge reads committed database state when scraped; delivered retained rows are excluded. This does not count every attempt, guarantee email delivery, or measure end-to-end lag. Database failures produce NaN (unknown), not a misleading zero. No custom customer identifiers, account numbers, event IDs, balances or payloads are exported. Counts use database queries per scrape; choose a moderate scrape interval and monitor database cost. A production deployment needs query/pool time budgets, restricted monitoring network access and authenticated/encrypted scraping.
+
+Opt in from the repository root (same twelve containers, no Prometheus server yet):
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d --build --wait
+docker compose -f docker-compose.yml -f docker-compose.observability.yml exec -T api-gateway curl -fsS http://transaction-service:9091/actuator/prometheus
+```
+
+The management listener is reachable to peers on the local Compose network, not published to the host or routed via Gateway. Do not use this configuration on an untrusted network. No production authentication or TLS is introduced in 73A. For this opt-in stack use `docker compose ps` or `docker compose exec` for health checks; the existing host-port health and API smoke scripts are for the default stack. The metrics-only overlay remains available independently of the monitoring stack.
+
+### Monitoring stack (73B)
+
+After building the six application JARs (`mvnw clean verify` from the root using the existing wrapper), set a unique strong `GRAFANA_ADMIN_PASSWORD` in the ignored `.env` file or process environment. Never commit credentials. Start the optional fourteen-container stack:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml up -d --build --wait
+```
+
+Prometheus is available at http://127.0.0.1:9090 and Grafana at http://127.0.0.1:3000 (login `admin` with the configured initial password). Existing Grafana data volumes retain their credentials; changing the environment variable does not reset an initialized database. Both host ports bind to loopback; the trusted local Compose network is not an authenticated or TLS-protected monitoring boundary. Never expose these ports publicly. Prometheus uses a pinned 3.13.6 distroless image digest; Grafana uses version 13.4.0. Named volumes retain Prometheus history and Grafana state across restarts. Prometheus retention is limited to 7 days or 1 GB of blocks (not a hard total disk quota).
+
+Prometheus scrapes six application endpoints every 15 seconds, with a 10-second timeout, plus itself. Static target labels identify applications even when a scrape fails. Grafana provisions a Prometheus data source and two version-controlled dashboards (service overview, durable delivery). Mean HTTP latency is not p95; missing metrics and NaN must not be interpreted as zero. The dashboard does not claim Kafka broker consumer lag or infrastructure exporter coverage.
+
+Prometheus evaluates five local rules: failed application scrape (30s), delivery retrying (30s), persistent pending backlog (2m), unknown/NaN delivery gauge (30s) and missing expected delivery gauge (1m). Thresholds are development defaults, not production SLOs. Inspect `/alerts` in Prometheus. No Alertmanager or email/Slack/pager notification routing is configured. A Prometheus outage itself requires external monitoring in production.
+
+Validate configuration, fixtures and dashboard manifest before deployment:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml run --rm --no-deps --entrypoint /bin/promtool prometheus check config /etc/petrosbank/prometheus.yml
+docker compose -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml run --rm --no-deps --entrypoint /bin/promtool -w /etc/petrosbank prometheus test rules alerts.test.yml
+python scripts/check-monitoring-dashboards.py
+```
+
+To stop this stack use the same three Compose files with `stop`. Do not remove volumes unless intentional. The base stack and metrics-only overlay do not require Grafana credentials or start the monitoring containers.
 
 ## Observability
 
@@ -72,13 +116,13 @@ The services are configured to reduce unnecessary Spring DEBUG logs and focus on
 
 ## Actuator Endpoints
 
-Health endpoints remain available on localhost ports 8080, 8081, 8082, 8083, 8084 and 8761. For example:
+In the default stack (without the observability overlay), health endpoints remain available on localhost ports 8080, 8081, 8082, 8083, 8084 and 8761. For example:
 
 ```powershell
 Invoke-RestMethod -Uri "http://localhost:8084/actuator/health" -Method Get
 ```
 
-Only health status is exposed, not component details or other management endpoints.
+Only health status is exposed in the default stack, not component details or other management endpoints.
 
 ## Correlation ID Log Search
 
@@ -260,3 +304,34 @@ docker compose ps
 The log-search script does not modify or delete the original Docker logs.
 
 For a complete diagnostic workflow covering Docker, Spring Boot, Eureka, PostgreSQL, Kafka, and authentication failures, see the [Troubleshooting Guide](TROUBLESHOOTING.md).
+
+## Distributed tracing (73C)
+
+The fourth, opt-in `docker-compose.tracing.yml` overlay attaches the OpenTelemetry Java agent (2.33.1) to the six existing JVMs at startup. It does not modify payment logic, Spring transaction boundaries, Kafka payloads, or database migrations. W3C `traceparent`/`tracestate` propagation is enabled; baggage is not propagated by the configured propagator. Jaeger 2.23.0 receives OTLP HTTP/protobuf directly from the agent. Micrometer/Prometheus continues to own metrics; agent metrics and log export are disabled. The six console log patterns retain the correlation ID and include active `traceId` and `spanId`, or `N/A` without an active agent context. Correlation IDs and trace IDs serve different purposes and are not assumed equal.
+
+### Start the local stack
+
+From the repository root, after building the application jars (`bash user-service/mvnw -B -ntp clean verify -DskipITs=false` on Linux, `.\user-service\mvnw.cmd` on Windows), resolve the agent **after** Maven clean. Use Maven's strict repository checksum option; the JAR is not committed to Git. The agent checker validates the archive and entry point and prints its SHA-256 for audit. This is version pinning, not independent publisher signature or digest pinning. Jaeger is version-pinned as well.
+
+```bash
+bash user-service/mvnw -N -B -ntp -C org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:2.33.1:jar -DoutputDirectory="$PWD/target/tracing"
+python3 scripts/check-tracing-agent.py
+export GRAFANA_ADMIN_PASSWORD='<strong-local-password>'
+# Other required application variables must already be configured as in .env.example.
+docker compose -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml -f docker-compose.tracing.yml up -d --build --wait
+```
+
+On Windows PowerShell, run the same Maven goal using `.\user-service\mvnw.cmd` and quote `"-DoutputDirectory=$($PWD.Path)/target/tracing"`. The read-only bind mount deliberately fails if the JAR is absent; download it again after `clean`. Do not replace the file while instrumented JVMs are running. Stop the stack with the same four Compose files and `stop`. Use `http://127.0.0.1:16686` to inspect traces. The OTLP port is internal to the Compose network. The Jaeger image has no Docker healthcheck in this overlay; confirm its query API readiness separately with `python scripts/check_traces.py ready`.
+
+### Trace semantics and limitations
+
+- HTTP: a read-only balance request can traverse Gateway -> Transaction Service -> Account Service. A sampled W3C trace should include the related client/server spans, with actual parent ancestry. The smoke verifier requires these relationships for the exact injected test trace ID, not only service names.
+- Kafka: a synchronous account creation publishes an account event; the single-record Notification Service consumer should share its producer's trace under the configured non-experimental receive-telemetry behavior. The smoke verifier also checks producer-to-consumer ancestry for the transaction outbox relay's first delivered event after Kafka recovery. Both check Kafka topic and span kind.
+- Durable boundaries: the transaction outbox persists a business event, not an OpenTelemetry context. Its scheduled relay runs in a separate trace from the original HTTP request. The SMTP delivery worker and balance projection scheduler likewise start separate operations; there is no claim of one uninterrupted transaction-to-email trace. Persisted context or explicit span links across those boundaries would require a separately designed change.
+- The local sampler records all roots and respects upstream sampling decisions. Bounded exporter buffers and a finite timeout make tracing best effort, not a financial audit trail. The application must continue to serve a read-only request during a Jaeger outage; spans may be dropped and are not transactionally durable. Jaeger all-in-one has transient memory storage and may lose traces on restart; unlike Prometheus and Grafana, no persistent Jaeger volume is configured.
+- The loopback UI/query port is unauthenticated, and peer containers can reach the OTLP receiver. Keep this stack local and trusted. Headers are not opted into HTTP capture; JDBC and Redis instrumentation are disabled to limit data exposure. Automatically generated spans and exception text may still include sensitive URL paths, query values, identifiers or other attributes. Use synthetic data only. Do not expose Jaeger publicly or use it for production banking/customer data. Production needs authenticated and encrypted transport, attribute allowlists/redaction, access controls, retention limits, sampling and resource budgets, and durable storage. Incoming trace IDs are untrusted metadata, never authorization or idempotency credentials.
+- The smoke checker uses the stable Jaeger v3 HTTP query API (`/api/v3/services`, `/api/v3/traces/{traceId}`, `/api/v3/traces`). The former service-list and trace-search endpoints were removed upstream (Jaeger PR #9260). v3 returns OTLP JSON; the checker groups resource/scope spans by trace ID, preserves parent references and same-trace Kafka links, and queries with explicit UTC time bounds. No-match trace searches return HTTP 404; readiness requires a successful services response. Revalidate when upgrading Jaeger.
+
+### Validation
+
+Run `python -B -m unittest discover -s scripts -p 'test_check_traces.py'` for offline trace-checker fixtures. CI downloads and inspects the agent, runs these fixtures, validates the four-file Compose model and pulls the version-pinned Jaeger image. The disposable Windows verifier separately exercises real OTLP delivery, HTTP/Feign ancestry, Kafka ancestry, trace/log correlation and Jaeger outage/recovery, while preserving the previous monitoring and banking checks. These are development smoke checks, not load or production certification.

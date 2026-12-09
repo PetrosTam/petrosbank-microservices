@@ -1,0 +1,44 @@
+groups:
+- name: petrosbank-operational
+  rules:
+  - alert: PetrosBankServiceDown
+    expr: up{job="petrosbank-applications"} == 0
+    for: 30s
+    labels:
+      severity: critical
+    annotations:
+      summary: Application scrape unavailable
+  - alert: PetrosBankDeliveryRetrying
+    expr: petrosbank_delivery_retrying{job="petrosbank-applications"} > 0
+    for: 30s
+    labels:
+      severity: warning
+    annotations:
+      summary: Durable delivery retries present
+  - alert: PetrosBankDeliveryBacklog
+    expr: petrosbank_delivery_pending{job="petrosbank-applications"} > 0
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: Durable delivery backlog persists
+  - alert: PetrosBankDeliveryMetricUnknown
+    expr: (petrosbank_delivery_pending{job="petrosbank-applications"} != petrosbank_delivery_pending{job="petrosbank-applications"})
+      or (petrosbank_delivery_retrying{job="petrosbank-applications"} != petrosbank_delivery_retrying{job="petrosbank-applications"})
+    for: 30s
+    labels:
+      severity: warning
+    annotations:
+      summary: Durable delivery metric is unknown
+  - alert: PetrosBankDeliveryMetricMissing
+    expr: absent(petrosbank_delivery_pending{job="petrosbank-applications",application="transaction-service",queue="transaction_outbox"})
+      or absent(petrosbank_delivery_retrying{job="petrosbank-applications",application="transaction-service",queue="transaction_outbox"})
+      or absent(petrosbank_delivery_pending{job="petrosbank-applications",application="transaction-service",queue="balance_projection"})
+      or absent(petrosbank_delivery_retrying{job="petrosbank-applications",application="transaction-service",queue="balance_projection"})
+      or absent(petrosbank_delivery_pending{job="petrosbank-applications",application="notification-service",queue="notification_inbox"})
+      or absent(petrosbank_delivery_retrying{job="petrosbank-applications",application="notification-service",queue="notification_inbox"})
+    for: 1m
+    labels:
+      severity: warning
+    annotations:
+      summary: Expected durable delivery metric missing

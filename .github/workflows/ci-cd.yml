@@ -48,7 +48,30 @@ jobs:
           export PETROSBANK_INTERNAL_SECRET="$(openssl rand -base64 32)"
           export REDIS_PASSWORD="$(openssl rand -hex 32)"
           docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml config --quiet
           docker compose --project-name petrosbank-ci --env-file .env.example --parallel 2 build --pull
+
+      - name: Validate monitoring configuration and alert rules
+        run: |
+          export PETROSBANK_INTERNAL_SECRET="$(openssl rand -base64 32)"
+          export REDIS_PASSWORD="$(openssl rand -hex 32)"
+          export GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          monitoring=(docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml)
+          "${monitoring[@]}" config --quiet
+          "${monitoring[@]}" run --rm --no-deps --entrypoint /bin/promtool prometheus check config /etc/petrosbank/prometheus.yml
+          "${monitoring[@]}" run --rm --no-deps --entrypoint /bin/promtool -w /etc/petrosbank prometheus test rules alerts.test.yml
+          python3 scripts/check-monitoring-dashboards.py
+
+      - name: Validate tracing overlay and trace verifier
+        run: |
+          bash user-service/mvnw -N -B -ntp -C org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:2.33.1:jar -DoutputDirectory="$PWD/target/tracing"
+          python3 scripts/check-tracing-agent.py
+          python3 -B -m unittest discover -s scripts -p 'test_check_traces.py'
+          export PETROSBANK_INTERNAL_SECRET="$(openssl rand -base64 32)"
+          export REDIS_PASSWORD="$(openssl rand -hex 32)"
+          export GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml -f docker-compose.tracing.yml config --quiet
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml -f docker-compose.tracing.yml pull jaeger
 
       - name: Upload test and coverage reports
         if: ${{ always() }}

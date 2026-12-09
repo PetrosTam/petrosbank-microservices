@@ -57,6 +57,26 @@ class JwtAuthenticationFilterTest {
 
 
     @Test
+    void prometheusAccessRequiresExactGetAndDedicatedLocalPort() {
+        var probe = new org.springframework.mock.web.MockHttpServletRequest("GET", "/actuator/prometheus");
+        probe.setLocalPort(9091);
+        org.junit.jupiter.api.Assertions.assertFalse(filter.isPrometheusRequest(probe));
+        org.springframework.test.util.ReflectionTestUtils.setField(filter, "managementPort", 9091);
+        org.junit.jupiter.api.Assertions.assertTrue(filter.isPrometheusRequest(probe));
+        probe.setLocalPort(8082);
+        org.junit.jupiter.api.Assertions.assertFalse(filter.isPrometheusRequest(probe));
+        probe.setLocalPort(9091);
+        probe.setMethod("POST");
+        org.junit.jupiter.api.Assertions.assertFalse(filter.isPrometheusRequest(probe));
+        probe.setMethod("GET");
+        probe.setRequestURI("/actuator/prometheus/extra");
+        org.junit.jupiter.api.Assertions.assertFalse(filter.isPrometheusRequest(probe));
+        probe.setRequestURI("/actuator/prometheus");
+        org.springframework.test.util.ReflectionTestUtils.setField(filter, "applicationPort", 9091);
+        org.junit.jupiter.api.Assertions.assertFalse(filter.isPrometheusRequest(probe));
+    }
+
+    @Test
     void shouldSkipAuthenticationForPublicEndpoints() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/public");
         when(request.getMethod()).thenReturn("GET");

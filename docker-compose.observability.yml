@@ -1,0 +1,21 @@
+# Opt-in, local trusted Compose network only. No management host ports.
+# Merge with docker-compose.yml; all other service configuration is inherited.
+x-management: &management
+  environment:
+    MANAGEMENT_SERVER_PORT: "9091"
+    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
+  healthcheck:
+    test: ["CMD", "curl", "--fail", "--silent", "--show-error", "http://localhost:9091/actuator/health"]
+services:
+  user-service:
+    <<: *management
+  account-service:
+    <<: *management
+  transaction-service:
+    <<: *management
+  notification-service:
+    <<: *management
+  eureka-server:
+    <<: *management
+  api-gateway:
+    <<: *management

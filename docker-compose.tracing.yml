@@ -1,0 +1,70 @@
+# Local development only; layer on the existing monitoring overlay.
+# Fetch the versioned agent into target/tracing before starting this stack.
+x-tracing-environment: &tracing-environment
+  JAVA_TOOL_OPTIONS: -javaagent:/opt/petrosbank/opentelemetry-javaagent.jar
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  OTEL_EXPORTER_OTLP_TIMEOUT: "5000"
+  OTEL_BSP_MAX_QUEUE_SIZE: "2048"
+  OTEL_BSP_MAX_EXPORT_BATCH_SIZE: "512"
+  OTEL_BSP_SCHEDULE_DELAY: "1000"
+  OTEL_TRACES_SAMPLER: parentbased_always_on
+  OTEL_PROPAGATORS: tracecontext
+  OTEL_INSTRUMENTATION_COMMON_MESSAGING_EXPERIMENTAL_RECEIVE_TELEMETRY_ENABLED: "false"
+  OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED: "true"
+  OTEL_INSTRUMENTATION_JDBC_ENABLED: "false"
+  OTEL_INSTRUMENTATION_LETTUCE_ENABLED: "false"
+  OTEL_INSTRUMENTATION_JEDIS_ENABLED: "false"
+  OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS: ""
+  OTEL_INSTRUMENTATION_HTTP_CLIENT_CAPTURE_REQUEST_HEADERS: ""
+  OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_RESPONSE_HEADERS: ""
+  OTEL_INSTRUMENTATION_HTTP_CLIENT_CAPTURE_RESPONSE_HEADERS: ""
+x-tracing-mount: &tracing-mount
+  type: bind
+  source: ./target/tracing/opentelemetry-javaagent-2.33.1.jar
+  target: /opt/petrosbank/opentelemetry-javaagent.jar
+  read_only: true
+  bind:
+    create_host_path: false
+services:
+  api-gateway:
+    environment:
+      <<: *tracing-environment
+      OTEL_SERVICE_NAME: api-gateway
+    volumes: [*tracing-mount]
+  user-service:
+    environment:
+      <<: *tracing-environment
+      OTEL_SERVICE_NAME: user-service
+    volumes: [*tracing-mount]
+  account-service:
+    environment:
+      <<: *tracing-environment
+      OTEL_SERVICE_NAME: account-service
+    volumes: [*tracing-mount]
+  transaction-service:
+    environment:
+      <<: *tracing-environment
+      OTEL_SERVICE_NAME: transaction-service
+    volumes: [*tracing-mount]
+  notification-service:
+    environment:
+      <<: *tracing-environment
+      OTEL_SERVICE_NAME: notification-service
+    volumes: [*tracing-mount]
+  eureka-server:
+    environment:
+      <<: *tracing-environment
+      OTEL_SERVICE_NAME: eureka-server
+    volumes: [*tracing-mount]
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    environment:
+      OTEL_TRACES_SAMPLER: always_off
+    ports:
+      - "127.0.0.1:16686:16686"
+    networks:
+      - microservices-network

@@ -53,6 +53,26 @@ class JwtFilterTest {
     }
 
     @Test
+    void prometheusAccessRequiresExactGetAndDedicatedLocalPort() {
+        var probe = new org.springframework.mock.web.MockHttpServletRequest("GET", "/actuator/prometheus");
+        probe.setLocalPort(9091);
+        org.junit.jupiter.api.Assertions.assertFalse(jwtFilter.isPrometheusRequest(probe));
+        org.springframework.test.util.ReflectionTestUtils.setField(jwtFilter, "managementPort", 9091);
+        org.junit.jupiter.api.Assertions.assertTrue(jwtFilter.isPrometheusRequest(probe));
+        probe.setLocalPort(8081);
+        org.junit.jupiter.api.Assertions.assertFalse(jwtFilter.isPrometheusRequest(probe));
+        probe.setLocalPort(9091);
+        probe.setMethod("POST");
+        org.junit.jupiter.api.Assertions.assertFalse(jwtFilter.isPrometheusRequest(probe));
+        probe.setMethod("GET");
+        probe.setRequestURI("/actuator/prometheus/extra");
+        org.junit.jupiter.api.Assertions.assertFalse(jwtFilter.isPrometheusRequest(probe));
+        probe.setRequestURI("/actuator/prometheus");
+        org.springframework.test.util.ReflectionTestUtils.setField(jwtFilter, "applicationPort", 9091);
+        org.junit.jupiter.api.Assertions.assertFalse(jwtFilter.isPrometheusRequest(probe));
+    }
+
+    @Test
     void shouldBypassJwtProcessingForSwaggerPath() throws ServletException, IOException {
         request.setRequestURI("/swagger-ui/index.html");
 

@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import com.backendev.accountservice.service.InternalServiceAuthorization;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.publicEndpointMatcher = publicEndpointMatcher;
     }
 
+    @Value("${management.server.port:0}")
+    private int managementPort;
+    @Value("${server.port:8082}")
+    private int applicationPort = 8082;
+
+    /** Permit scraping only on an explicitly separate management listener. */
+    public boolean isPrometheusRequest(HttpServletRequest request) {
+        return managementPort > 0 && managementPort != applicationPort
+                && request.getLocalPort() == managementPort
+                && "GET".equals(request.getMethod())
+                && "/actuator/prometheus".equals(request.getRequestURI());
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
@@ -44,7 +58,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        if (publicEndpointMatcher.isPublicEndpoint(requestPath)) {
+        if (isPrometheusRequest(request) || publicEndpointMatcher.isPublicEndpoint(requestPath)) {
             log.debug("Public endpoint accessed: {}", requestPath);
             filterChain.doFilter(request, response);
             return;

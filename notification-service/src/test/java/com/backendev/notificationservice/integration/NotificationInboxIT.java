@@ -78,6 +78,28 @@ class NotificationInboxIT {
     private int attempts() { return jdbc.queryForObject("SELECT attempts FROM notification_inbox", Integer.class); }
     private void dueNow() { jdbc.update("UPDATE notification_inbox SET next_attempt_at = CURRENT_TIMESTAMP"); }
 
+    @Test void metricsReflectDurablePendingRetryAndDeliveredState() {
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        try {
+            new com.backendev.notificationservice.monitoring.DeliveryQueueMetrics(jdbc).bindTo(registry);
+            var pending = registry.get("petrosbank.delivery.pending").tag("queue", "notification_inbox").gauge();
+            var retrying = registry.get("petrosbank.delivery.retrying").tag("queue", "notification_inbox").gauge();
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+            service.processNotification(event("metrics"));
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+            jdbc.update("UPDATE notification_inbox SET attempts = 1");
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, retrying.value());
+            jdbc.update("UPDATE notification_inbox SET delivered_at = clock_timestamp()");
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+        } finally {
+            registry.close();
+        }
+    }
+
     @Test void acceptanceIsDurableAndDoesNotCallSmtp() {
         service.processNotification(event("one"));
         assertEquals(1, count("processed_events")); assertEquals(1, count("notification_inbox"));

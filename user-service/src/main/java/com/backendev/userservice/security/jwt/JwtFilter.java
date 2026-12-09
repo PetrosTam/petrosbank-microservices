@@ -6,6 +6,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -45,9 +46,22 @@ public class JwtFilter extends OncePerRequestFilter {
         this.userServiceDetails = userServiceDetails;
     }
 
+    @Value("${management.server.port:0}")
+    private int managementPort;
+    @Value("${server.port:8081}")
+    private int applicationPort = 8081;
+
+    /** Permit scraping only on an explicitly separate management listener. */
+    public boolean isPrometheusRequest(HttpServletRequest request) {
+        return managementPort > 0 && managementPort != applicationPort
+                && request.getLocalPort() == managementPort
+                && "GET".equals(request.getMethod())
+                && "/actuator/prometheus".equals(request.getRequestURI());
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        if (shouldBypassJwtProcessing(request)) {
+        if (isPrometheusRequest(request) || shouldBypassJwtProcessing(request)) {
             log.debug("Bypassing JWT processing for path: {}", request.getRequestURI());
             filterChain.doFilter(request, response);
             return;

@@ -43,3 +43,7 @@ Thumbs.db
 
 ### env ###
 .env
+
+# Python smoke-verifier bytecode
+__pycache__/
+*.pyc

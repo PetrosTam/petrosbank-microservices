@@ -46,6 +46,28 @@ class BalanceProjectionIT extends PostgresIntegrationSupport {
         when(security.getCurrentUserEmail()).thenReturn("projection@example.invalid");
     }
 
+    @Test void metricsReflectDurablePendingRetryAndDeliveredState() {
+        var registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        try {
+            new com.backendev.transactionservice.monitoring.DeliveryQueueMetrics(jdbc).bindTo(registry);
+            var pending = registry.get("petrosbank.delivery.pending").tag("queue", "balance_projection").gauge();
+            var retrying = registry.get("petrosbank.delivery.retrying").tag("queue", "balance_projection").gauge();
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+            money.deposit("metrics", request("10.00"));
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+            jdbc.update("UPDATE balance_projection SET attempts = 1");
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(1.0, retrying.value());
+            jdbc.update("UPDATE balance_projection SET delivered_at = clock_timestamp()");
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, pending.value());
+            org.junit.jupiter.api.Assertions.assertEquals(0.0, retrying.value());
+        } finally {
+            registry.close();
+        }
+    }
+
     @Test void enqueueRequiresMoneyTransaction() {
         assertThatThrownBy(() -> projection.schedule(A)).isInstanceOf(IllegalTransactionStateException.class);
         assertThat(rows()).isZero();

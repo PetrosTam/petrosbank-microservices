@@ -46,7 +46,7 @@ mvn -B -ntp --fail-at-end clean verify "-DskipITs=false"
 python scripts/check-test-reports.py
 ```
 
-`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the `*IT` classes. The test report gate requires at least 341 standard tests and 278 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
+`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the `*IT` classes. The test report gate requires at least 346 standard tests and 281 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
 
 User, account and transaction database-backed integration tests inherit `PostgresIntegrationSupport`. Each of those modules' test JVMs creates a unique non-reusable PostgreSQL 18.7 Testcontainers database and password-protected Redis 8.12.2 container, supplies both datasource and Flyway settings dynamically, and verifies the actual database, server version, and Flyway history before test setup deletes rows. JPA slices explicitly retain the PostgreSQL datasource and import Flyway auto-configuration. No Compose database volumes are mounted or reused. Do not disable Testcontainers cleanup or point the tests at retained data. Run without external datasource or Testcontainers image-substitution overrides. Missing Docker is a test failure, not a skipped suite.
 
@@ -366,3 +366,12 @@ Idempotency regression tests cover required/invalid/duplicate headers, replay of
 ### Durable balance projection
 
 `BalanceProjectionIT` uses real PostgreSQL and the Spring transaction boundary to verify coalescing, idempotent replay, rollback, retry, capped backoff, stale success/failure fencing, nonblocking monetary progress during a remote call, and V4-to-V5 migration. `BalanceProjectionReceiverIT` tests real competing Account Service transactions, version ordering, conflicting payload rejection, frozen account reconciliation and V1-to-V2 migration. Additional MockMvc cases verify the exact service-only endpoint and ensure the legacy endpoint cannot bypass versioning. The disposable full-stack verifier also repeats the 72B Kafka/SMTP failure tests, accumulates pending balance snapshots with the projection scheduler intentionally disabled, then enables it during a real Account Service outage and verifies convergence after restarting the services. No retained development volumes are used.
+
+
+### Monitoring configuration checks (73B)
+
+CI checks the optional three-file Compose configuration, runs `promtool check config` and `promtool test rules` with the pinned Prometheus image, and validates both Grafana dashboard manifests. The six rule fixture scenarios are separate from the 627 Maven tests. The local monitoring smoke verifier retains the 73A.1 regressions and checks live scrape targets, provisioned dashboards and firing/resolved alerts during disposable failure simulations. See [Observability](OBSERVABILITY.md).
+
+### Distributed tracing checks (73C)
+
+The Java test-count gate remains 627 (346 standard and 281 integration), since this patch changes configuration and external verification only. The six Prometheus fixtures (16 assertions) and dashboard gate remain in place. Twenty-three offline Python tests validate trace identity, parent ancestry, Kafka topic selection, the Jaeger v3 query contract, OTLP JSON normalization and rejection of invalid fixtures; they are counted separately from Maven. CI validates the agent and tracing overlay but does not execute the full local tracing smoke. The full disposable verifier extends the 147 existing runtime checks with Jaeger readiness, private OTLP ports, read-only agent mounts, trace relationships across Gateway/Feign and Kafka, log correlation, and continued business availability during a trace-backend interruption. See [Observability](OBSERVABILITY.md).

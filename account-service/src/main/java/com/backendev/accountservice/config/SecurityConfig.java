@@ -39,6 +39,7 @@ public class SecurityConfig {
                         .requestMatchers(request -> InternalServiceAuthorization
                                 .isProjectionRequest(request.getMethod(), request.getRequestURI())).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers(jwtAuthenticationFilter::isPrometheusRequest).permitAll()
                         .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers("/api/v1/accounts/**").authenticated()
                         .requestMatchers(getPublicEndpoints()).permitAll()

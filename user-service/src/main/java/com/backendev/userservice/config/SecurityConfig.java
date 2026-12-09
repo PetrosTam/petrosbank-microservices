@@ -59,6 +59,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers(jwtFilter::isPrometheusRequest).permitAll()
                         .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers(
                                 "/api/v1/users/register",
