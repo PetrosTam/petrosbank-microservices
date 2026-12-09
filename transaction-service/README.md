@@ -85,7 +85,7 @@ The Transaction Service handles all monetary operations within the Banking App e
 
 | Method | Endpoint                                       | Description                          |
 |--------|------------------------------------------------|--------------------------------------|
-| POST   | `/api/v1/transaction/deposit`                  | Deposit money into an account        |
+| POST   | `/api/v1/transactions/deposit`                  | Deposit money into an account        |
 | POST   | `/api/v1/transactions/withdraw`                | Withdraw money from an account       |
 | POST   | `/api/v1/transactions/transfer`                | Transfer money between accounts      |
 | GET    | `/api/v1/transactions/account/{accountNumber}` | Fetch transactions for an account    |
@@ -112,3 +112,4 @@ This service includes OpenAPI (Swagger) documentation for all endpoints.
 ### License
 
 This project is licensed under the MIT License.
+All monetary POST endpoints require one `Idempotency-Key` header. See [API reference](../docs/API_REFERENCE.md) and [Transaction consistency](../docs/TRANSACTION_CONSISTENCY.md) for retry semantics and compatibility constraints.

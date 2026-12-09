@@ -80,6 +80,25 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void fractionalCentRejectedWithoutWritingMoney() throws Exception {
+        var request = new TransactionRequest(ACCOUNT_NUMBER, new BigDecimal("1.001"), DESCRIPTION);
+        mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+        org.junit.jupiter.api.Assertions.assertEquals(0, transactionRepository.count());
+        org.junit.jupiter.api.Assertions.assertEquals(0, accountBalanceRepository.count());
+    }
+
+    @Test
+    void oversizedAmountRejectedWithoutWritingMoney() throws Exception {
+        var request = new TransactionRequest(ACCOUNT_NUMBER, BigDecimal.TEN.pow(36), DESCRIPTION);
+        mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+        org.junit.jupiter.api.Assertions.assertEquals(0, transactionRepository.count());
+    }
+
     @Nested
     class DepositMoney{
 
@@ -87,7 +106,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void depositMoney_WithValidRequest_ReturnsCreatedStatus() throws Exception {
            TransactionRequest request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
@@ -100,7 +119,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void depositMoney_WithNullAccountNumber_ReturnsBadRequest() throws Exception {
            TransactionRequest request = new TransactionRequest(null, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest());
@@ -110,7 +129,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void depositMoney_WithInvalidAmount_ReturnsBadRequest() throws Exception {
            TransactionRequest request = new TransactionRequest(ACCOUNT_NUMBER, new BigDecimal("0.00"), DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest());
@@ -120,7 +139,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void depositMoney_WithNullDescription_ReturnsBadRequest() throws Exception {
            TransactionRequest request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, null);
 
-            mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest());
@@ -135,7 +154,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
             balanceManager.updateAccountBalance(ACCOUNT_NUMBER, new BigDecimal("500.00"));
             TransactionRequest request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/withdraw").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/withdraw").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
@@ -148,7 +167,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void withdrawMoney_WithInsufficientFunds_Returns409Conflict() throws Exception {
             TransactionRequest request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/withdraw").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/withdraw").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isConflict())
@@ -164,7 +183,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
             balanceManager.updateAccountBalance(ACCOUNT_NUMBER, new BigDecimal("500.00"));
             TransferRequest request = new TransferRequest(ACCOUNT_NUMBER, TO_ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/transfer").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/transfer").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated())
@@ -178,7 +197,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void transferMoney_WithNullToAccount_ReturnsBadRequest() throws Exception {
            TransferRequest request = new TransferRequest(ACCOUNT_NUMBER, null, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/transfer").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/transfer").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest());
@@ -188,7 +207,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         void transferMoney_WithNullFromAccount_ReturnsBadRequest() throws Exception {
            TransferRequest request = new TransferRequest(null, TO_ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/transfer").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/transfer").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest());
@@ -199,7 +218,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
             // Arrange - No balance available
             TransferRequest request = new TransferRequest(ACCOUNT_NUMBER, TO_ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
 
-            mockMvc.perform(post("/api/v1/transactions/transfer").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/transfer").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isConflict());
@@ -216,7 +235,7 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
             balanceManager.updateAccountBalance(ACCOUNT_NUMBER, AMOUNT);
 
             TransactionRequest request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
-            mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+            mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", java.util.UUID.randomUUID().toString()).with(authenticated())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isCreated());
@@ -255,4 +274,76 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
         }
     }
     
+
+    @Test
+    void monetaryEndpointsRequireExactlyOneIdempotencyKey() throws Exception {
+        var single = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
+        var transfer = new TransferRequest(ACCOUNT_NUMBER, TO_ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
+        for (String operation : java.util.List.of("deposit", "withdraw", "transfer")) {
+            String body = objectMapper.writeValueAsString(operation.equals("transfer") ? transfer : single);
+            mockMvc.perform(post("/api/v1/transactions/" + operation).with(authenticated())
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(post("/api/v1/transactions/" + operation).with(authenticated())
+                            .header("Idempotency-Key", "one", "two")
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(0, transactionRepository.count());
+    }
+
+    @Test
+    void invalidIdempotencyKeysDoNotWriteMoney() throws Exception {
+        var request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
+        for (String key : java.util.List.of("", " ", "contains space", "comma,separated", "x".repeat(129))) {
+            mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+                            .header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest());
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(0, transactionRepository.count());
+        org.junit.jupiter.api.Assertions.assertEquals(0, accountBalanceRepository.count());
+    }
+
+    @Test
+    void repeatedDepositReturnsSameHttpResponseAndOneRecord() throws Exception {
+        var request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
+        String body = objectMapper.writeValueAsString(request);
+        String first = mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+                        .header("Idempotency-Key", "repeat-http").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String replay = mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+                        .header("Idempotency-Key", "repeat-http").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        org.junit.jupiter.api.Assertions.assertEquals(first, replay);
+        org.junit.jupiter.api.Assertions.assertEquals(1, transactionRepository.count());
+    }
+
+    @Test
+    void conflictingKeyReturns409AndNoAdditionalMutation() throws Exception {
+        var request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
+        mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+                        .header("Idempotency-Key", "http-conflict").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+        request.setAmount(AMOUNT.add(BigDecimal.ONE));
+        mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+                        .header("Idempotency-Key", "http-conflict").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errorDetails").value("Idempotency key conflict."));
+        org.junit.jupiter.api.Assertions.assertEquals(1, transactionRepository.count());
+    }
+
+    @Test
+    void anotherCustomerCannotReplayOriginalCustomerResponse() throws Exception {
+        var request = new TransactionRequest(ACCOUNT_NUMBER, AMOUNT, DESCRIPTION);
+        String body = objectMapper.writeValueAsString(request);
+        mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated())
+                        .header("Idempotency-Key", "private-key").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/v1/transactions/deposit").with(authenticated("456", "ROLE_USER"))
+                        .header("Idempotency-Key", "private-key").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        org.junit.jupiter.api.Assertions.assertEquals(1, transactionRepository.count());
+    }
 }

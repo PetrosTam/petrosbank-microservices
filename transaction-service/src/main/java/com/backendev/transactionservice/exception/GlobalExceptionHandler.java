@@ -29,6 +29,18 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(httpErrorResponse);
     }
 
+    @ExceptionHandler(InvalidTransactionRequestException.class)
+    public ResponseEntity<HttpErrorResponse> handleInvalidTransactionRequest(InvalidTransactionRequestException exception) {
+        return ResponseEntity.badRequest().body(buildErrorResponse(
+                HttpStatus.BAD_REQUEST, exception.getMessage(), "Invalid transaction request."));
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<HttpErrorResponse> handleIdempotencyConflict(IdempotencyConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(buildErrorResponse(
+                HttpStatus.CONFLICT, exception.getMessage(), "Idempotency key conflict."));
+    }
+
     @ExceptionHandler(InsufficientFundsException.class)
     public ResponseEntity<HttpErrorResponse> handleInsufficientFundsException(InsufficientFundsException exception) {
         HttpErrorResponse httpErrorResponse = buildErrorResponse(

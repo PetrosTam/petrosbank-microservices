@@ -2,7 +2,6 @@ package com.backendev.transactionservice.integration.service;
 
 import com.backendev.transactionservice.entity.AccountBalance;
 import com.backendev.transactionservice.exception.InsufficientFundsException;
-import com.backendev.transactionservice.mapper.AccountBalanceMapper;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
 import com.backendev.transactionservice.service.BalanceManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,16 +28,13 @@ class BalanceManagerIT {
     @Mock
     private AccountBalanceRepository accountBalanceRepository;
 
-    @Mock
-    private AccountBalanceMapper accountBalanceMapper;
-
     private BalanceManager balanceManager;
 
     private static final Long ACCOUNT_NUMBER = 1234567890L;
 
     @BeforeEach
     void setUp() {
-        balanceManager = new BalanceManager(accountBalanceRepository, accountBalanceMapper);
+        balanceManager = new BalanceManager(accountBalanceRepository);
     }
 
     private AccountBalance createAccountBalance(BigDecimal balance) {
@@ -56,38 +52,36 @@ class BalanceManagerIT {
         @Test
         void shouldUpdateExistingAccountBalance() {
             AccountBalance existing = createAccountBalance(BigDecimal.valueOf(1000));
-            when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
+            when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
                     .thenReturn(Optional.of(existing));
             when(accountBalanceRepository.save(any(AccountBalance.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
 
             balanceManager.updateAccountBalance(ACCOUNT_NUMBER, BigDecimal.valueOf(500));
 
-            verify(accountBalanceRepository).findById(ACCOUNT_NUMBER);
+            verify(accountBalanceRepository).findForUpdate(ACCOUNT_NUMBER);
             verify(accountBalanceRepository).save(any(AccountBalance.class));
         }
 
         @Test
         void shouldCreateNewAccountBalanceIfNotExists() {
             AccountBalance newBalance = createAccountBalance(BigDecimal.ZERO);
-            when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
-                    .thenReturn(Optional.empty());
-            when(accountBalanceMapper.createAccountBalance(ACCOUNT_NUMBER, BigDecimal.ZERO))
-                    .thenReturn(newBalance);
+            when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
+                .thenReturn(Optional.of(newBalance));
             when(accountBalanceRepository.save(any(AccountBalance.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
 
             balanceManager.updateAccountBalance(ACCOUNT_NUMBER, BigDecimal.valueOf(500));
 
-            verify(accountBalanceRepository).findById(ACCOUNT_NUMBER);
-            verify(accountBalanceMapper).createAccountBalance(ACCOUNT_NUMBER, BigDecimal.ZERO);
+            verify(accountBalanceRepository).findForUpdate(ACCOUNT_NUMBER);
+            verify(accountBalanceRepository).insertIfMissing(ACCOUNT_NUMBER);
             verify(accountBalanceRepository).save(any(AccountBalance.class));
         }
 
         @Test
         void shouldIncrementBalance() {
             AccountBalance existing = createAccountBalance(BigDecimal.valueOf(1000));
-            when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
+            when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
                     .thenReturn(Optional.of(existing));
             when(accountBalanceRepository.save(any(AccountBalance.class)))
                     .thenAnswer(invocation -> {
@@ -104,7 +98,7 @@ class BalanceManagerIT {
         @Test
         void shouldDecrementBalance() {
             AccountBalance existing = createAccountBalance(BigDecimal.valueOf(1000));
-            when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
+            when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
                     .thenReturn(Optional.of(existing));
             when(accountBalanceRepository.save(any(AccountBalance.class)))
                     .thenAnswer(invocation -> {
@@ -121,7 +115,7 @@ class BalanceManagerIT {
         @Test
         void shouldUpdateLastUpdatedTimestamp() {
             AccountBalance existing = createAccountBalance(BigDecimal.valueOf(1000));
-            when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
+            when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
                     .thenReturn(Optional.of(existing));
             when(accountBalanceRepository.save(any(AccountBalance.class)))
                     .thenAnswer(invocation -> {

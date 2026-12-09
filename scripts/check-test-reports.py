@@ -6,9 +6,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-STANDARD = {"user-service": 73, "account-service": 106, "transaction-service": 124,
+STANDARD = {"user-service": 73, "account-service": 106, "transaction-service": 131,
             "notification-service": 22, "eureka-server": 1, "api-gateway": 0}
-INTEGRATION = {"user-service": 49, "account-service": 63, "transaction-service": 102}
+INTEGRATION = {"user-service": 49, "account-service": 63, "transaction-service": 131}
 
 
 def require(condition, message):

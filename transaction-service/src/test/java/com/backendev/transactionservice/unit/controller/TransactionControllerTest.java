@@ -12,6 +12,8 @@ import com.backendev.transactionservice.exception.GlobalExceptionHandler;
 import com.backendev.transactionservice.exception.InsufficientFundsException;
 import com.backendev.transactionservice.exception.InvalidAccountException;
 import com.backendev.transactionservice.service.TransactionService;
+import com.backendev.transactionservice.service.IdempotentTransactionService;
+import static org.mockito.ArgumentMatchers.eq;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,9 @@ class TransactionControllerTest {
 
     @Mock
     private TransactionService transactionService;
+
+    @Mock
+    private IdempotentTransactionService idempotentTransactions;
 
     @InjectMocks
     private TransactionController transactionController;
@@ -76,9 +81,9 @@ class TransactionControllerTest {
                 new BigDecimal("5000.00")
         );
 
-        when(transactionService.deposit(any(TransactionRequest.class))).thenReturn(response);
+        when(idempotentTransactions.deposit(eq("unit-key"), any(TransactionRequest.class))).thenReturn(response);
 
-        mockMvc.perform(post("/api/v1/transactions/deposit")
+        mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -89,7 +94,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.accountBalance").value(5000.00));
 
-        verify(transactionService).deposit(any(TransactionRequest.class));
+        verify(idempotentTransactions).deposit(eq("unit-key"), any(TransactionRequest.class));
     }
 
     @Test
@@ -111,9 +116,9 @@ class TransactionControllerTest {
                 new BigDecimal("4500.00")
         );
 
-        when(transactionService.withdraw(any(TransactionRequest.class))).thenReturn(response);
+        when(idempotentTransactions.withdraw(eq("unit-key"), any(TransactionRequest.class))).thenReturn(response);
 
-        mockMvc.perform(post("/api/v1/transactions/withdraw")
+        mockMvc.perform(post("/api/v1/transactions/withdraw").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -124,7 +129,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.accountBalance").value(4500.00));
 
-        verify(transactionService).withdraw(any(TransactionRequest.class));
+        verify(idempotentTransactions).withdraw(eq("unit-key"), any(TransactionRequest.class));
     }
 
     @Test
@@ -147,9 +152,9 @@ class TransactionControllerTest {
                 new BigDecimal("2500.00")
         );
 
-        when(transactionService.transfer(any(TransferRequest.class))).thenReturn(response);
+        when(idempotentTransactions.transfer(eq("unit-key"), any(TransferRequest.class))).thenReturn(response);
 
-        mockMvc.perform(post("/api/v1/transactions/transfer")
+        mockMvc.perform(post("/api/v1/transactions/transfer").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -160,7 +165,7 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.type").value("TRANSFER"))
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        verify(transactionService).transfer(any(TransferRequest.class));
+        verify(idempotentTransactions).transfer(eq("unit-key"), any(TransferRequest.class));
     }
 
     @Test
@@ -244,17 +249,17 @@ class TransactionControllerTest {
         request.setAmount(new BigDecimal("10000.00"));
         request.setDescription("Withdrawal");
 
-        when(transactionService.withdraw(any(TransactionRequest.class)))
+        when(idempotentTransactions.withdraw(eq("unit-key"), any(TransactionRequest.class)))
                 .thenThrow(new InsufficientFundsException("Insufficient balance for withdrawal"));
 
-        mockMvc.perform(post("/api/v1/transactions/withdraw")
+        mockMvc.perform(post("/api/v1/transactions/withdraw").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorMessage").value("Insufficient balance for withdrawal"))
                 .andExpect(jsonPath("$.errorDetails").value("Insufficient Balance."));
 
-        verify(transactionService).withdraw(any(TransactionRequest.class));
+        verify(idempotentTransactions).withdraw(eq("unit-key"), any(TransactionRequest.class));
     }
 
     @Test
@@ -264,17 +269,17 @@ class TransactionControllerTest {
         request.setAmount(new BigDecimal("1000.00"));
         request.setDescription("Deposit");
 
-        when(transactionService.deposit(any(TransactionRequest.class)))
+        when(idempotentTransactions.deposit(eq("unit-key"), any(TransactionRequest.class)))
                 .thenThrow(new InvalidAccountException("Account not found"));
 
-        mockMvc.perform(post("/api/v1/transactions/deposit")
+        mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorMessage").value("Account not found"))
                 .andExpect(jsonPath("$.errorDetails").value("Account not found. Invalid Account."));
 
-        verify(transactionService).deposit(any(TransactionRequest.class));
+        verify(idempotentTransactions).deposit(eq("unit-key"), any(TransactionRequest.class));
     }
 
     @Test
@@ -284,40 +289,40 @@ class TransactionControllerTest {
         request.setAmount(new BigDecimal("1000.00"));
         request.setDescription("Deposit");
 
-        when(transactionService.deposit(any(TransactionRequest.class)))
+        when(idempotentTransactions.deposit(eq("unit-key"), any(TransactionRequest.class)))
                 .thenThrow(new RuntimeException("Database connection failed"));
 
-        mockMvc.perform(post("/api/v1/transactions/deposit")
+        mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.errorMessage").value("Database connection failed"))
                 .andExpect(jsonPath("$.errorDetails").value("An unexpected error occurred."));
 
-        verify(transactionService).deposit(any(TransactionRequest.class));
+        verify(idempotentTransactions).deposit(eq("unit-key"), any(TransactionRequest.class));
     }
 
     @Test
     void should_return_bad_request_for_invalid_deposit_request() throws Exception {
         TransactionRequest request = new TransactionRequest();
 
-        mockMvc.perform(post("/api/v1/transactions/deposit")
+        mockMvc.perform(post("/api/v1/transactions/deposit").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
 
-        verify(transactionService, never()).deposit(any(TransactionRequest.class));
+        verify(idempotentTransactions, never()).deposit(any(), any(TransactionRequest.class));
     }
 
     @Test
     void should_return_bad_request_for_invalid_transfer_request() throws Exception {
         TransferRequest request = new TransferRequest();
 
-        mockMvc.perform(post("/api/v1/transactions/transfer")
+        mockMvc.perform(post("/api/v1/transactions/transfer").header("Idempotency-Key", "unit-key")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest());
 
-        verify(transactionService, never()).transfer(any(TransferRequest.class));
+        verify(idempotentTransactions, never()).transfer(any(), any(TransferRequest.class));
     }
 }

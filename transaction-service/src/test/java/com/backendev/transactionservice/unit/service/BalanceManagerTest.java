@@ -2,7 +2,6 @@ package com.backendev.transactionservice.unit.service;
 
 import com.backendev.transactionservice.entity.AccountBalance;
 import com.backendev.transactionservice.exception.InsufficientFundsException;
-import com.backendev.transactionservice.mapper.AccountBalanceMapper;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
 import com.backendev.transactionservice.service.BalanceManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,9 +26,6 @@ class BalanceManagerTest {
     @Mock
     private AccountBalanceRepository accountBalanceRepository;
 
-    @Mock
-    private AccountBalanceMapper accountBalanceMapper;
-
     @InjectMocks
     private BalanceManager balanceManager;
 
@@ -46,14 +42,14 @@ class BalanceManagerTest {
 
     @Test
     void updateAccountBalance_ExistingAccount_UpdatesBalance() {
-        when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
+        when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
                 .thenReturn(Optional.of(accountBalance));
         when(accountBalanceRepository.save(any(AccountBalance.class)))
                 .thenReturn(accountBalance);
 
         balanceManager.updateAccountBalance(ACCOUNT_NUMBER, AMOUNT);
 
-        verify(accountBalanceRepository).findById(ACCOUNT_NUMBER);
+        verify(accountBalanceRepository).findForUpdate(ACCOUNT_NUMBER);
         verify(accountBalanceRepository).save(accountBalance);
         assertEquals(new BigDecimal("1250.00"), accountBalance.getBalance());
         assertNotNull(accountBalance.getLastUpdated());
@@ -63,17 +59,15 @@ class BalanceManagerTest {
     void updateAccountBalance_NewAccount_CreatesAndUpdatesBalance() {
         AccountBalance newAccountBalance = new AccountBalance(ACCOUNT_NUMBER, BigDecimal.ZERO, Instant.now());
 
-        when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
-                .thenReturn(Optional.empty());
-        when(accountBalanceMapper.createAccountBalance(ACCOUNT_NUMBER, BigDecimal.ZERO))
-                .thenReturn(newAccountBalance);
+        when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
+                .thenReturn(Optional.of(newAccountBalance));
         when(accountBalanceRepository.save(any(AccountBalance.class)))
                 .thenReturn(newAccountBalance);
 
         balanceManager.updateAccountBalance(ACCOUNT_NUMBER, AMOUNT);
 
-        verify(accountBalanceRepository).findById(ACCOUNT_NUMBER);
-        verify(accountBalanceMapper).createAccountBalance(ACCOUNT_NUMBER, BigDecimal.ZERO);
+        verify(accountBalanceRepository).findForUpdate(ACCOUNT_NUMBER);
+        verify(accountBalanceRepository).insertIfMissing(ACCOUNT_NUMBER);
         verify(accountBalanceRepository).save(newAccountBalance);
         assertEquals(AMOUNT, newAccountBalance.getBalance());
     }
@@ -81,7 +75,7 @@ class BalanceManagerTest {
     @Test
     void updateAccountBalance_NegativeAmount_DecreasesBalance() {
         BigDecimal negativeAmount = new BigDecimal("-100.00");
-        when(accountBalanceRepository.findById(ACCOUNT_NUMBER))
+        when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER))
                 .thenReturn(Optional.of(accountBalance));
         when(accountBalanceRepository.save(any(AccountBalance.class)))
                 .thenReturn(accountBalance);
@@ -132,6 +126,29 @@ class BalanceManagerTest {
 
         assertThrows(InsufficientFundsException.class,
                 () -> balanceManager.validateSufficientFunds(ACCOUNT_NUMBER, amount));
+    }
+
+    @Test
+    void updateCannotCreateNegativeBalance() {
+        when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER)).thenReturn(Optional.of(accountBalance));
+        assertThrows(InsufficientFundsException.class,
+                () -> balanceManager.updateAccountBalance(ACCOUNT_NUMBER, new BigDecimal("-1000.01")));
+        verify(accountBalanceRepository, org.mockito.Mockito.never()).save(any());
+        assertEquals(INITIAL_BALANCE, accountBalance.getBalance());
+    }
+
+    @Test
+    void lockAccountsOrdersDistinctRows() {
+        long second = ACCOUNT_NUMBER + 1;
+        when(accountBalanceRepository.findForUpdate(ACCOUNT_NUMBER)).thenReturn(Optional.of(accountBalance));
+        when(accountBalanceRepository.findForUpdate(second)).thenReturn(Optional.of(new AccountBalance(second, BigDecimal.ZERO, Instant.now())));
+        balanceManager.lockAccounts(second, ACCOUNT_NUMBER, second);
+        var ordered = org.mockito.Mockito.inOrder(accountBalanceRepository);
+        ordered.verify(accountBalanceRepository).insertIfMissing(ACCOUNT_NUMBER);
+        ordered.verify(accountBalanceRepository).findForUpdate(ACCOUNT_NUMBER);
+        ordered.verify(accountBalanceRepository).insertIfMissing(second);
+        ordered.verify(accountBalanceRepository).findForUpdate(second);
+        ordered.verifyNoMoreInteractions();
     }
 
     @Test

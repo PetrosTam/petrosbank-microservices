@@ -3,6 +3,7 @@ package com.backendev.transactionservice.entity;
 import com.backendev.transactionservice.enums.TransactionStatus;
 import com.backendev.transactionservice.enums.TransactionType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
@@ -30,6 +31,7 @@ public class Transaction {
 
     private Long toAccountNumber;  // null for deposit/withdrawal
 
+    @Column(nullable = false, precision = 38, scale = 2)
     private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)

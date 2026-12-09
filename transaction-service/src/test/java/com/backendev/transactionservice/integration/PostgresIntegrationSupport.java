@@ -113,8 +113,11 @@ public abstract class PostgresIntegrationSupport {
             try (var history = statement.executeQuery(
                     "SELECT count(*) FROM public.flyway_schema_history WHERE success AND version IS NOT NULL")) {
                 assertTrue(history.next());
-                assertEquals(1, history.getInt(1), "Expected Flyway migrations");
+                assertEquals(3, history.getInt(1), "Expected Flyway migrations");
             }
+            // Foreign-key reservations must be removed before subclass transaction fixtures.
+            // This executes only after the isolated database and migration checks above.
+            statement.executeUpdate("DELETE FROM public.transaction_idempotency");
         }
     }
 

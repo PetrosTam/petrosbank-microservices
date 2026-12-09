@@ -1,6 +1,7 @@
 package com.backendev.transactionservice.entity;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.Column;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,7 @@ public class AccountBalance {
     @Id
     private Long accountNumber;
 
+    @Column(nullable = false, precision = 38, scale = 2)
     private BigDecimal balance;
 
     @UpdateTimestamp

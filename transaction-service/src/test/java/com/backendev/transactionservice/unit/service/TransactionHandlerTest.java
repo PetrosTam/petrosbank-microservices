@@ -11,6 +11,7 @@ import com.backendev.transactionservice.exception.InvalidAccountException;
 import com.backendev.transactionservice.exception.TransactionProcessingException;
 import com.backendev.transactionservice.service.AccountService;
 import com.backendev.transactionservice.service.BalanceManager;
+import com.backendev.transactionservice.service.BalanceProjection;
 import com.backendev.transactionservice.service.SecurityService;
 import com.backendev.transactionservice.service.TransactionHandler;
 import com.backendev.transactionservice.service.TransactionProcessor;
@@ -48,6 +49,9 @@ class TransactionHandlerTest {
 
     @Mock
     private BalanceManager balanceManager;
+
+    @Mock
+    private BalanceProjection balanceProjection;
 
     @InjectMocks
     private TransactionHandler transactionHandler;
@@ -127,7 +131,7 @@ class TransactionHandlerTest {
 
             assertNotNull(result);
             assertEquals(TransactionStatus.COMPLETED, result.getStatus());
-            verify(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, NEW_BALANCE);
+            verify(balanceProjection).schedule(ACCOUNT_NUMBER);
         }
 
         @Test
@@ -211,10 +215,10 @@ class TransactionHandlerTest {
             verify(balanceManager).validateSufficientFunds(ACCOUNT_NUMBER, AMOUNT);
             verify(balanceManager).updateAccountBalance(ACCOUNT_NUMBER, AMOUNT.negate());
             verify(balanceManager).updateAccountBalance(TO_ACCOUNT_NUMBER, AMOUNT);
-            verify(balanceManager, times(2)).getBalance(anyLong());
+            verify(balanceManager).getBalance(ACCOUNT_NUMBER);
             verify(transactionProcessor).completeTransaction(transaction, NEW_BALANCE);
-            verify(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, NEW_BALANCE);
-            verify(transactionProcessor).syncBalanceToAccountService(TO_ACCOUNT_NUMBER, NEW_BALANCE);
+            verify(balanceProjection).schedule(ACCOUNT_NUMBER);
+            verify(balanceProjection).schedule(TO_ACCOUNT_NUMBER);
         }
 
         @Test
@@ -259,7 +263,7 @@ class TransactionHandlerTest {
             assertThrows(TransactionProcessingException.class, () ->
                     transactionHandler.processTransferTransaction(transferRequest));
 
-            verify(transactionProcessor, never()).syncBalanceToAccountService(any(), any());
+            verify(balanceProjection, never()).schedule(any());
         }
 
         @Test

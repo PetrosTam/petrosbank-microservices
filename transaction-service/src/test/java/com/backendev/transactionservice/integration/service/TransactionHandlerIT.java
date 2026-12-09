@@ -11,6 +11,7 @@ import com.backendev.transactionservice.exception.InvalidAccountException;
 import com.backendev.transactionservice.exception.TransactionProcessingException;
 import com.backendev.transactionservice.service.AccountService;
 import com.backendev.transactionservice.service.BalanceManager;
+import com.backendev.transactionservice.service.BalanceProjection;
 import com.backendev.transactionservice.service.SecurityService;
 import com.backendev.transactionservice.service.TransactionHandler;
 import com.backendev.transactionservice.service.TransactionProcessor;
@@ -48,6 +49,9 @@ class TransactionHandlerIT {
     @Mock
     private BalanceManager balanceManager;
 
+    @Mock
+    private BalanceProjection balanceProjection;
+
     private TransactionHandler transactionHandler;
 
     private static final Long ACCOUNT_NUMBER = 1234567890L;
@@ -57,7 +61,7 @@ class TransactionHandlerIT {
 
     @BeforeEach
     void setUp() {
-        transactionHandler = new TransactionHandler(securityService, transactionProcessor, accountService, balanceManager);
+        transactionHandler = new TransactionHandler(securityService, transactionProcessor, accountService, balanceManager, balanceProjection);
     }
 
     private TransactionRequest createTransactionRequest() {
@@ -111,7 +115,7 @@ class TransactionHandlerIT {
                     .thenReturn(transaction);
             when(transactionProcessor.completeTransaction(transaction, AMOUNT))
                     .thenReturn(response);
-            doNothing().when(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, AMOUNT);
+
 
             TransactionHandler.BalanceOperation operation = () -> AMOUNT;
 
@@ -121,7 +125,7 @@ class TransactionHandlerIT {
             assertThat(result.getStatus()).isEqualTo(TransactionStatus.COMPLETED);
             verify(securityService).getCurrentUserId();
             verify(accountService).validateAccountAndOwnership(ACCOUNT_NUMBER, USER_ID);
-            verify(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, AMOUNT);
+            verify(balanceProjection).schedule(ACCOUNT_NUMBER);
         }
 
         @Test
@@ -182,7 +186,7 @@ class TransactionHandlerIT {
                     .thenReturn(transaction);
             when(transactionProcessor.completeTransaction(transaction, balanceAfterWithdrawal))
                     .thenReturn(response);
-            doNothing().when(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, balanceAfterWithdrawal);
+
 
             TransactionHandler.BalanceOperation operation = () -> balanceAfterWithdrawal;
 
@@ -190,7 +194,7 @@ class TransactionHandlerIT {
 
             assertThat(result).isNotNull();
             assertThat(result.getStatus()).isEqualTo(TransactionStatus.COMPLETED);
-            verify(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, balanceAfterWithdrawal);
+            verify(balanceProjection).schedule(ACCOUNT_NUMBER);
         }
 
         @Test
@@ -213,7 +217,7 @@ class TransactionHandlerIT {
                     .hasMessage("Insufficient funds");
 
             verify(transactionProcessor, never()).completeTransaction(any(), any());
-            verify(transactionProcessor, never()).syncBalanceToAccountService(any(), any());
+            verify(balanceProjection, never()).schedule(any());
         }
     }
     
@@ -227,7 +231,6 @@ class TransactionHandlerIT {
             Transaction transaction = createTransaction("TXN003", TransactionType.TRANSFER);
             TransactionResponse response = createTransactionResponse("TXN003");
             BigDecimal fromBalance = BigDecimal.valueOf(4500);
-            BigDecimal toBalance = BigDecimal.valueOf(5500);
 
             when(transactionProcessor.createAndSaveTransaction(request, TransactionType.TRANSFER))
                     .thenReturn(transaction);
@@ -235,10 +238,10 @@ class TransactionHandlerIT {
             doNothing().when(balanceManager).updateAccountBalance(ACCOUNT_NUMBER, AMOUNT.negate());
             doNothing().when(balanceManager).updateAccountBalance(TO_ACCOUNT_NUMBER, AMOUNT);
             when(balanceManager.getBalance(ACCOUNT_NUMBER)).thenReturn(fromBalance);
-            when(balanceManager.getBalance(TO_ACCOUNT_NUMBER)).thenReturn(toBalance);
+
             when(transactionProcessor.completeTransaction(transaction, fromBalance))
                     .thenReturn(response);
-            doNothing().when(transactionProcessor).syncBalanceToAccountService(anyLong(), any(BigDecimal.class));
+
 
             TransactionResponse result = transactionHandler.processTransferTransaction(request);
 
@@ -247,8 +250,8 @@ class TransactionHandlerIT {
             verify(balanceManager).validateSufficientFunds(ACCOUNT_NUMBER, AMOUNT);
             verify(balanceManager).updateAccountBalance(ACCOUNT_NUMBER, AMOUNT.negate());
             verify(balanceManager).updateAccountBalance(TO_ACCOUNT_NUMBER, AMOUNT);
-            verify(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, fromBalance);
-            verify(transactionProcessor).syncBalanceToAccountService(TO_ACCOUNT_NUMBER, toBalance);
+            verify(balanceProjection).schedule(ACCOUNT_NUMBER);
+            verify(balanceProjection).schedule(TO_ACCOUNT_NUMBER);
         }
 
         @Test
@@ -299,10 +302,10 @@ class TransactionHandlerIT {
             doNothing().when(balanceManager).validateSufficientFunds(ACCOUNT_NUMBER, AMOUNT);
             doNothing().when(balanceManager).updateAccountBalance(anyLong(), any(BigDecimal.class));
             when(balanceManager.getBalance(ACCOUNT_NUMBER)).thenReturn(BigDecimal.valueOf(4500));
-            when(balanceManager.getBalance(TO_ACCOUNT_NUMBER)).thenReturn(BigDecimal.valueOf(5500));
+
             when(transactionProcessor.completeTransaction(any(Transaction.class), any(BigDecimal.class)))
                     .thenReturn(response);
-            doNothing().when(transactionProcessor).syncBalanceToAccountService(anyLong(), any(BigDecimal.class));
+
 
             transactionHandler.processTransferTransaction(request);
 
@@ -316,22 +319,21 @@ class TransactionHandlerIT {
             Transaction transaction = createTransaction("TXN003", TransactionType.TRANSFER);
             TransactionResponse response = createTransactionResponse("TXN003");
             BigDecimal fromBalance = BigDecimal.valueOf(4500);
-            BigDecimal toBalance = BigDecimal.valueOf(5500);
 
             when(transactionProcessor.createAndSaveTransaction(request, TransactionType.TRANSFER))
                     .thenReturn(transaction);
             doNothing().when(balanceManager).validateSufficientFunds(ACCOUNT_NUMBER, AMOUNT);
             doNothing().when(balanceManager).updateAccountBalance(anyLong(), any(BigDecimal.class));
             when(balanceManager.getBalance(ACCOUNT_NUMBER)).thenReturn(fromBalance);
-            when(balanceManager.getBalance(TO_ACCOUNT_NUMBER)).thenReturn(toBalance);
+
             when(transactionProcessor.completeTransaction(any(Transaction.class), any(BigDecimal.class)))
                     .thenReturn(response);
-            doNothing().when(transactionProcessor).syncBalanceToAccountService(anyLong(), any(BigDecimal.class));
+
 
             transactionHandler.processTransferTransaction(request);
 
-            verify(transactionProcessor).syncBalanceToAccountService(ACCOUNT_NUMBER, fromBalance);
-            verify(transactionProcessor).syncBalanceToAccountService(TO_ACCOUNT_NUMBER, toBalance);
+            verify(balanceProjection).schedule(ACCOUNT_NUMBER);
+            verify(balanceProjection).schedule(TO_ACCOUNT_NUMBER);
         }
 
         @Test
@@ -349,7 +351,7 @@ class TransactionHandlerIT {
             assertThatThrownBy(() -> transactionHandler.processTransferTransaction(request))
                     .isInstanceOf(TransactionProcessingException.class);
 
-            verify(transactionProcessor, never()).syncBalanceToAccountService(any(), any());
+            verify(balanceProjection, never()).schedule(any());
         }
     }
     

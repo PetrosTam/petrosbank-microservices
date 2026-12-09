@@ -6,6 +6,11 @@ import com.backendev.transactionservice.dto.TransactionRequest;
 import com.backendev.transactionservice.dto.TransactionResponse;
 import com.backendev.transactionservice.dto.TransferRequest;
 import com.backendev.transactionservice.service.TransactionService;
+import com.backendev.transactionservice.service.IdempotentTransactionService;
+import com.backendev.transactionservice.service.IdempotencyKey;
+import io.swagger.v3.oas.annotations.Parameter;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Collections;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.extern.slf4j.Slf4j;
@@ -27,25 +32,41 @@ public class TransactionController {
 
     private final TransactionService transactionService;
 
-    public TransactionController(TransactionService transactionService) {
+    private final IdempotentTransactionService idempotentTransactions;
+
+    public TransactionController(TransactionService transactionService, IdempotentTransactionService idempotentTransactions) {
         this.transactionService = transactionService;
+        this.idempotentTransactions = idempotentTransactions;
+    }
+
+    private String key(HttpServletRequest request) {
+        return IdempotencyKey.requireSingle(Collections.list(request.getHeaders("Idempotency-Key")));
     }
 
     @PostMapping("/deposit")
-    public ResponseEntity<TransactionResponse> depositMoney(@Valid @RequestBody TransactionRequest request) {
-        TransactionResponse response = transactionService.deposit(request);
+    @io.swagger.v3.oas.annotations.Operation(parameters = @Parameter(name = "Idempotency-Key",
+            in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER, required = true,
+            description = "Unique client-generated key per monetary operation; reuse only for retries"))
+    public ResponseEntity<TransactionResponse> depositMoney(@Valid @RequestBody TransactionRequest request, HttpServletRequest http) {
+        TransactionResponse response = idempotentTransactions.deposit(key(http), request);
         return new ResponseEntity<>(response,HttpStatus.CREATED);
     }
 
     @PostMapping("/withdraw")
-    public ResponseEntity<TransactionResponse> withdrawMoney(@Valid @RequestBody TransactionRequest request) {
-        TransactionResponse response = transactionService.withdraw(request);
+    @io.swagger.v3.oas.annotations.Operation(parameters = @Parameter(name = "Idempotency-Key",
+            in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER, required = true,
+            description = "Unique client-generated key per monetary operation; reuse only for retries"))
+    public ResponseEntity<TransactionResponse> withdrawMoney(@Valid @RequestBody TransactionRequest request, HttpServletRequest http) {
+        TransactionResponse response = idempotentTransactions.withdraw(key(http), request);
         return new ResponseEntity<>(response,HttpStatus.CREATED);
     }
 
     @PostMapping("/transfer")
-    public ResponseEntity<TransactionResponse> transferMoney(@Valid @RequestBody TransferRequest request) {
-        TransactionResponse response = transactionService.transfer(request);
+    @io.swagger.v3.oas.annotations.Operation(parameters = @Parameter(name = "Idempotency-Key",
+            in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER, required = true,
+            description = "Unique client-generated key per monetary operation; reuse only for retries"))
+    public ResponseEntity<TransactionResponse> transferMoney(@Valid @RequestBody TransferRequest request, HttpServletRequest http) {
+        TransactionResponse response = idempotentTransactions.transfer(key(http), request);
         return new ResponseEntity<>(response,HttpStatus.CREATED);
     }
 

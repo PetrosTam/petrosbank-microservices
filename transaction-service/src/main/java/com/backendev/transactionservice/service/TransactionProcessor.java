@@ -16,14 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Random;
+import java.util.UUID;
 
 @Component
 @Slf4j
 @AllArgsConstructor
 public class TransactionProcessor {
-
-    private static final Random random = new Random();
 
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
@@ -74,7 +72,6 @@ public class TransactionProcessor {
     }
 
     private String generateTransactionId() {
-        return "TXN" + System.currentTimeMillis() +
-                String.format("%04d", random.nextInt(10000));
+        return "TXN" + UUID.randomUUID();
     }
 }

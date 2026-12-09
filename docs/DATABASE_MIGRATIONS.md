@@ -8,10 +8,10 @@ Flyway owns schema creation and versioning in the four database-backed services.
 |---|---|---|
 | User | V1 schema, V2 default roles, V3 token storage | users, roles, user_roles, refresh_tokens, audit_logs |
 | Account | V1 schema | account |
-| Transaction | V1 schema | account_balances, transactions |
+| Transaction | V1 schema, V2 monetary constraints, V3 idempotency | account_balances, transactions, transaction_idempotency |
 | Notification | V1 schema | processed_events |
 
-Each service owns its own `src/main/resources/db/migration` and `flyway_schema_history` table. The first migration mirrors the existing Hibernate-generated PostgreSQL schema, with explicit indexes for current access patterns and a BIGINT identity for roles. User V2 inserts ROLE_ADMIN and ROLE_USER once; it creates no users or credentials. Existing authorization, monetary and concurrency behavior is not hardened by these migrations.
+Each service owns its own `src/main/resources/db/migration` and `flyway_schema_history` table. The first migration mirrors the existing Hibernate-generated PostgreSQL schema, with explicit indexes for current access patterns and a BIGINT identity for roles. User V2 inserts ROLE_ADMIN and ROLE_USER once; it creates no users or credentials. Transaction V2 adds non-null and nonnegative balances and positive, non-null transaction amounts. Transaction V3 adds a customer-scoped unique reservation and completed response linked to the local transaction record. Existing balances and transactions remain unchanged; pre-V3 operations have no replay record. V2 deliberately refuses invalid preexisting records; investigate and reconcile a restored copy rather than silently changing monetary data.
 
 ## Fresh development databases
 

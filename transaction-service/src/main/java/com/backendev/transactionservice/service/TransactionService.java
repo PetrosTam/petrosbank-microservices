@@ -19,6 +19,8 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.UUID;
@@ -46,7 +48,7 @@ public class TransactionService {
                     balanceManager.updateAccountBalance(request.getAccountNumber(), request.getAmount());
                     return balanceManager.getBalance(request.getAccountNumber());
                 });
-        publishNotificationEvent("TRANSACTION_DEPOSITED", transactionResponse, userId, userEmail, "Transaction Alert - Deposit", "Your account has been debited with $");
+        publishNotificationEvent("TRANSACTION_DEPOSITED", transactionResponse, userId, userEmail, "Transaction Alert - Deposit", "Your account has been credited with $");
         return transactionResponse;
     }
 
@@ -58,7 +60,7 @@ public class TransactionService {
             balanceManager.updateAccountBalance(request.getAccountNumber(), request.getAmount().negate());
             return balanceManager.getBalance(request.getAccountNumber());
         });
-        publishNotificationEvent("TRANSACTION_WITHDRAWAL", transactionResponse, userId, userEmail, "Transaction Alert - Withdrawal", "Your account has been credited with $");
+        publishNotificationEvent("TRANSACTION_WITHDRAWAL", transactionResponse, userId, userEmail, "Transaction Alert - Withdrawal", "Your account has been debited with $");
         return transactionResponse;
     }
 
@@ -67,7 +69,7 @@ public class TransactionService {
         String userEmail = securityService.getCurrentUserEmail();
         accountService.validateTransferAccounts(request.getFromAccountNumber(), request.getToAccountNumber(), userId);
         TransactionResponse transactionResponse = transactionHandler.processTransferTransaction(request);
-        publishNotificationEvent("TRANSACTION_TRANSFER", transactionResponse, userId, userEmail, "Transaction Alert - Transfer", "Your account has been credited with $");
+        publishNotificationEvent("TRANSACTION_TRANSFER", transactionResponse, userId, userEmail, "Transaction Alert - Transfer", "Your account has been debited with $");
 
         return transactionResponse;
     }
@@ -113,6 +115,16 @@ public class TransactionService {
                 .subject(subject)
                 .message(message + accountMessage)
                 .build();
-        eventPublisher.publishTransactionEvent(event);
+        // Normally the handler has already committed. Also support an enclosing transaction.
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    eventPublisher.publishTransactionEvent(event);
+                }
+            });
+        } else {
+            eventPublisher.publishTransactionEvent(event);
+        }
     }
 }

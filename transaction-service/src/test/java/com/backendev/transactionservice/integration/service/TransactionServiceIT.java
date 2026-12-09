@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -39,7 +38,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Transactional
 class TransactionServiceIT extends PostgresIntegrationSupport {
 
     @Autowired
@@ -95,12 +93,12 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
             assertThat(result).isNotNull();
             assertThat(result.getStatus()).isEqualTo(TransactionStatus.COMPLETED);
-            assertThat(result.getAmount()).isEqualTo(AMOUNT);
+            assertThat(result.getAmount()).isEqualByComparingTo(AMOUNT);
 
             List<Transaction> saved = transactionRepository
                     .findAllByFromAccountNumberOrderByCreatedAtDesc(ACCOUNT_NUMBER);
             assertThat(saved).hasSize(1);
-            assertThat(saved.get(0).getAmount()).isEqualTo(AMOUNT);
+            assertThat(saved.get(0).getAmount()).isEqualByComparingTo(AMOUNT);
             assertThat(saved.get(0).getType()).isEqualTo(TransactionType.DEPOSIT);
         }
 
@@ -110,7 +108,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
             AccountBalance updated = accountBalanceRepository
                     .findByAccountNumber(ACCOUNT_NUMBER).orElseThrow();
-            assertThat(updated.getBalance()).isEqualTo(BigDecimal.valueOf(2500));
+            assertThat(updated.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(2500));
         }
 
         @Test
@@ -153,7 +151,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
             AccountBalance updated = accountBalanceRepository
                     .findByAccountNumber(ACCOUNT_NUMBER).orElseThrow();
-            assertThat(updated.getBalance()).isEqualTo(BigDecimal.valueOf(1700));
+            assertThat(updated.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(1700));
         }
 
         @Test
@@ -216,8 +214,8 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
             AccountBalance to = accountBalanceRepository
                     .findByAccountNumber(TO_ACCOUNT_NUMBER).orElseThrow();
 
-            assertThat(from.getBalance()).isEqualTo(BigDecimal.valueOf(1500));
-            assertThat(to.getBalance()).isEqualTo(BigDecimal.valueOf(1500));
+            assertThat(from.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(1500));
+            assertThat(to.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(1500));
         }
 
         @Test
@@ -279,7 +277,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
             assertThat(result).isNotNull();
             assertThat(result.getAccountNumber()).isEqualTo(ACCOUNT_NUMBER);
-            assertThat(result.getBalance()).isEqualTo(BigDecimal.valueOf(2000));
+            assertThat(result.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(2000));
             verify(eventPublisher, never()).publishTransactionEvent(any());
         }
 
@@ -296,7 +294,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
             AccountBalanceInfo result = transactionService.fetchAccountBalance(ACCOUNT_NUMBER);
 
-            assertThat(result.getBalance()).isEqualTo(BigDecimal.valueOf(2500));
+            assertThat(result.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(2500));
         }
     }
 

@@ -46,7 +46,7 @@ mvn -B -ntp --fail-at-end clean verify "-DskipITs=false"
 python scripts/check-test-reports.py
 ```
 
-`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the 20 `*IT` classes. The test report gate requires at least 326 standard tests and 214 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
+`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the 22 `*IT` classes. The test report gate requires at least 333 standard tests and 243 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
 
 Database-backed integration tests inherit `PostgresIntegrationSupport`. Each module's test JVM creates a unique non-reusable PostgreSQL 18.7 Testcontainers database and password-protected Redis 8.12.2 container, supplies both datasource and Flyway settings dynamically, and verifies the actual database, server version, and Flyway history before test setup deletes rows. JPA slices explicitly retain the PostgreSQL datasource and import Flyway auto-configuration. No Compose database volumes are mounted or reused. Do not disable Testcontainers cleanup or point the tests at retained data. Run without external datasource or Testcontainers image-substitution overrides. Missing Docker is a test failure, not a skipped suite.
 
@@ -352,3 +352,5 @@ powershell -ExecutionPolicy Bypass `
 This script is useful after starting the Docker Compose environment to confirm that component readiness, Eureka service discovery, API Gateway routing, authentication, token refresh, account creation, logout, and refresh-token revocation work end-to-end.
 
 Authorization regression checks cover server-controlled registration roles, actual production method security, trusted-service credential checks, account number consistency, owner-only transaction reads and restricted Actuator access. See [Authorization boundaries](AUTHORIZATION.md).
+
+Idempotency regression tests cover required/invalid/duplicate headers, replay of the original response, conflicting payloads, per-customer isolation, concurrent duplicate requests, rollback and retry, and PostgreSQL V2 to V3 migration. The full-stack verification must use distinct keys for distinct requests, the original key for a replay, and check the number of committed transaction and idempotency rows.
