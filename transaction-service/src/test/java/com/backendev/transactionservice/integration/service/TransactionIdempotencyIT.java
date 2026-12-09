@@ -7,7 +7,6 @@ import com.backendev.transactionservice.entity.AccountBalance;
 import com.backendev.transactionservice.exception.IdempotencyConflictException;
 import com.backendev.transactionservice.exception.InsufficientFundsException;
 import com.backendev.transactionservice.integration.PostgresIntegrationSupport;
-import com.backendev.transactionservice.messaging.TransactionEventPublisher;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
 import com.backendev.transactionservice.repository.TransactionRepository;
 import com.backendev.transactionservice.service.AccountService;
@@ -48,7 +47,6 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
     @Autowired private PlatformTransactionManager transactionManager;
     @MockitoBean private AccountService accountService;
     @MockitoBean private SecurityService securityService;
-    @MockitoBean private TransactionEventPublisher eventPublisher;
 
     @BeforeEach void setup() {
         transactions.deleteAll();
@@ -65,8 +63,7 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         assertThat(replay.getAccountBalance()).isEqualByComparingTo("10.00");
         assertBalance(A, "30.00");
         assertRows(2);
-        verify(eventPublisher, times(2)).publishTransactionEvent(any());
-        verify(accountService, times(2)).syncBalanceWithAccountService(eq(A), any());
+        assertThat(version(A)).isEqualTo(2L);
     }
 
     @Test void withdrawalIsAppliedOnce() {
@@ -75,7 +72,6 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         assertThat(service.withdraw("withdraw-1", request(A, "25.0")).getTransactionId()).isEqualTo(first.getTransactionId());
         assertBalance(A, "75.00");
         assertRows(1);
-        verify(eventPublisher).publishTransactionEvent(any());
     }
 
     @Test void transferIsAppliedOnceToBothAccounts() {
@@ -86,9 +82,8 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         assertBalance(A, "75.00");
         assertBalance(B, "25.00");
         assertRows(1);
-        verify(eventPublisher).publishTransactionEvent(any());
-        verify(accountService).syncBalanceWithAccountService(eq(A), any());
-        verify(accountService).syncBalanceWithAccountService(eq(B), any());
+        assertThat(version(A)).isEqualTo(1L);
+        assertThat(version(B)).isEqualTo(1L);
     }
 
     @Test void sameKeyDifferentAmountOperationAccountOrDescriptionConflicts() {
@@ -100,7 +95,6 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
                 .isInstanceOf(IdempotencyConflictException.class);
         assertBalance(A, "10.00");
         assertRows(1);
-        verify(eventPublisher).publishTransactionEvent(any());
     }
 
     @Test void concurrentIdenticalRequestsCommitOneMutationAndReturnSameResponse() throws Exception {
@@ -111,8 +105,7 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         assertThat(responses.getLast().getAccountBalance()).isEqualByComparingTo("10.00");
         assertBalance(A, "10.00");
         assertRows(1);
-        verify(eventPublisher).publishTransactionEvent(any());
-        verify(accountService).syncBalanceWithAccountService(eq(A), any());
+        assertThat(version(A)).isEqualTo(1L);
     }
 
     @Test void concurrentDifferentPayloadsWithSameKeyHaveOneWinner() throws Exception {
@@ -121,7 +114,6 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         assertThat(balances.findById(A).orElseThrow().getBalance())
                 .isIn(new BigDecimal("10.00"), new BigDecimal("20.00"));
         assertRows(1);
-        verify(eventPublisher).publishTransactionEvent(any());
     }
 
     @Test void sameKeyInTwoCustomerNamespacesIsIndependent() {
@@ -138,7 +130,6 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         assertThatThrownBy(() -> service.withdraw("retry", request(A, "20.00"))).isInstanceOf(InsufficientFundsException.class);
         assertRows(0);
         assertThat(balances.findById(A)).isEmpty();
-        verify(eventPublisher, never()).publishTransactionEvent(any());
         seed(A, "100.00");
         service.withdraw("retry", request(A, "20.00"));
         assertBalance(A, "80.00");
@@ -152,8 +143,8 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
         });
         assertRows(0);
         assertThat(balances.findById(A)).isEmpty();
-        verify(eventPublisher, never()).publishTransactionEvent(any());
-        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any());
+        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any(), anyLong());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM balance_projection", Long.class)).isZero();
         service.deposit("rollback", request(A, "10.00"));
         assertBalance(A, "10.00");
         assertRows(1);
@@ -167,7 +158,7 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
             jdbc.update("INSERT INTO " + schema + ".account_balances VALUES (1, 25.50, CURRENT_TIMESTAMP)");
             jdbc.update("INSERT INTO " + schema + ".transactions (transaction_id, amount, created_at, updated_at) VALUES ('legacy', 25.50, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
             var flyway = org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
-                    .baselineOnMigrate(false).cleanDisabled(true).load();
+                    .target("3").baselineOnMigrate(false).cleanDisabled(true).load();
             assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
             flyway.validate();
             assertThat(jdbc.queryForObject("SELECT balance FROM " + schema + ".account_balances WHERE account_number = 1", BigDecimal.class)).isEqualByComparingTo("25.50");
@@ -195,8 +186,13 @@ class TransactionIdempotencyIT extends PostgresIntegrationSupport {
     private void assertBalance(long number, String balance) {
         assertThat(balances.findById(number).orElseThrow().getBalance()).isEqualByComparingTo(balance);
     }
+    private long version(long account) {
+        return jdbc.queryForObject("SELECT projection_version FROM balance_projection WHERE account_number=?", Long.class, account);
+    }
+
     private void assertRows(long count) {
         assertThat(transactions.count()).isEqualTo(count);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_outbox", Long.class)).isEqualTo(count);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_idempotency", Long.class)).isEqualTo(count);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_idempotency WHERE transaction_id IS NOT NULL AND response_json IS NOT NULL", Long.class)).isEqualTo(count);
     }

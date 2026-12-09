@@ -136,8 +136,8 @@ class TransactionProcessorTest {
 
     @Test
     void syncBalanceToAccountService_Success() {
-        transactionProcessor.syncBalanceToAccountService(ACCOUNT_NUMBER, NEW_BALANCE);
-        verify(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, NEW_BALANCE);
+        transactionProcessor.syncBalanceToAccountService(ACCOUNT_NUMBER, NEW_BALANCE, 1L);
+        verify(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, NEW_BALANCE, 1L);
     }
 
     @Test

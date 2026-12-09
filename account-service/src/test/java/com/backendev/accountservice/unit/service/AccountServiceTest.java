@@ -296,10 +296,11 @@ class AccountServiceTest {
         @Test
         void shouldUpdateBalance_whenAccountExists() {
             UpdateAccountBalanceRequest request = new UpdateAccountBalanceRequest();
+            request.setProjectionVersion(1L);
             request.setAccountNumber(accountNumber);
             request.setBalance(BigDecimal.valueOf(2000));
 
-            when(accountRepository.findByAccountNumber(accountNumber)).thenReturn(Optional.of(account));
+            when(accountRepository.findForUpdate(accountNumber)).thenReturn(Optional.of(account));
             when(accountRepository.save(account)).thenReturn(account);
             when(accountMapper.toAccountDto(account)).thenReturn(accountDto);
 
@@ -316,9 +317,11 @@ class AccountServiceTest {
         @Test
         void shouldThrowException_whenAccountNotFoundForUpdate() {
             UpdateAccountBalanceRequest request = new UpdateAccountBalanceRequest();
+            request.setProjectionVersion(1L);
             request.setAccountNumber(accountNumber);
+            request.setBalance(BigDecimal.TEN);
 
-            when(accountRepository.findByAccountNumber(accountNumber)).thenReturn(Optional.empty());
+            when(accountRepository.findForUpdate(accountNumber)).thenReturn(Optional.empty());
 
             assertThrows(AccountNotFoundException.class, () -> accountService.updateAccountBalance(request));
         }
@@ -329,7 +332,7 @@ class AccountServiceTest {
 
         @Test
         void shouldFreezeAccount_whenAccountExists() {
-            when(accountRepository.findByAccountNumber(accountNumber)).thenReturn(Optional.of(account));
+            when(accountRepository.findForUpdate(accountNumber)).thenReturn(Optional.of(account));
             when(accountRepository.save(account)).thenReturn(account);
             when(accountMapper.toAccountDto(account)).thenReturn(accountDto);
 
@@ -342,7 +345,7 @@ class AccountServiceTest {
 
         @Test
         void shouldThrowException_whenAccountNotFoundForFreezing() {
-            when(accountRepository.findByAccountNumber(accountNumber)).thenReturn(Optional.empty());
+            when(accountRepository.findForUpdate(accountNumber)).thenReturn(Optional.empty());
             assertThrows(AccountNotFoundException.class, () -> accountService.markAccountFrozen(accountNumber));
         }
     }

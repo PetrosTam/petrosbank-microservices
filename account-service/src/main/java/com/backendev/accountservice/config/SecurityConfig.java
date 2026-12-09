@@ -2,6 +2,7 @@ package com.backendev.accountservice.config;
 
 import com.backendev.accountservice.jwt.JwtAuthenticationEntryPoint;
 import com.backendev.accountservice.jwt.JwtAuthenticationFilter;
+import com.backendev.accountservice.service.InternalServiceAuthorization;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,6 +35,9 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        // Exact service-only operation: the controller requires the internal credential.
+                        .requestMatchers(request -> InternalServiceAuthorization
+                                .isProjectionRequest(request.getMethod(), request.getRequestURI())).permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers("/api/v1/accounts/**").authenticated()

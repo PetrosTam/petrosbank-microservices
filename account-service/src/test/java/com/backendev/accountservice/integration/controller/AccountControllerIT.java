@@ -198,6 +198,8 @@ class AccountControllerIT extends PostgresIntegrationSupport {
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
             UpdateAccountBalanceRequest updateRequest = new UpdateAccountBalanceRequest();
+
+            updateRequest.setProjectionVersion(1L);
             updateRequest.setAccountNumber(createdAccount.getAccountNumber());
             updateRequest.setBalance(BigDecimal.valueOf(5000.00));
 
@@ -217,7 +219,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
         CreateAccountRequest request = new CreateAccountRequest();
         request.setAccountType(AccountType.SAVINGS);
         AccountDto account = accountService.createAccount(USER_ID, EMAIL_ID, request);
-        var update = new UpdateAccountBalanceRequest(account.getAccountNumber(), BigDecimal.valueOf(999));
+        var update = new UpdateAccountBalanceRequest(account.getAccountNumber(), BigDecimal.valueOf(999), 1L);
         mockMvc.perform(put(BASE_URL + "/" + account.getAccountNumber()).with(authenticated())
                         .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(update)))
                 .andExpect(status().isForbidden());
@@ -256,7 +258,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
 
     @Test
     void trustedServiceCannotUseMismatchedBalanceAccountNumbers() throws Exception {
-        var update = new UpdateAccountBalanceRequest(123L, BigDecimal.TEN);
+        var update = new UpdateAccountBalanceRequest(123L, BigDecimal.TEN, 1L);
         mockMvc.perform(put(BASE_URL + "/456").with(authenticated())
                         .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
                         .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(update)))
@@ -281,8 +283,44 @@ class AccountControllerIT extends PostgresIntegrationSupport {
         mockMvc.perform(put(BASE_URL + "/123")
                         .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(123L, BigDecimal.TEN))))
+                        .content(objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(123L, BigDecimal.TEN, 1L))))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void backgroundProjectionAcceptsOnlyTrustedCredentialWithoutJwt() throws Exception {
+        var create = new CreateAccountRequest();
+        create.setAccountType(AccountType.SAVINGS);
+        long number = accountService.createAccount(USER_ID, EMAIL_ID, create).getAccountNumber();
+        var payload = objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(number, BigDecimal.TEN, 1L));
+        String path = "/internal/v1/balance-projections/" + number;
+        mockMvc.perform(put(path).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        mockMvc.perform(put(path).with(authenticated()).header("X-PetrosBank-Internal-Token", "invalid")
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        mockMvc.perform(put(path).header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk());
+        assertThat(accountRepository.findByAccountNumber(number).orElseThrow().getBalance()).isEqualByComparingTo("10.00");
+    }
+
+    @Test
+    void internalProjectionRequiresPositiveVersionAndMatchingPath() throws Exception {
+        String path = "/internal/v1/balance-projections/123";
+        for (Long version : new Long[]{null, 0L, -1L}) {
+            var payload = objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(123L, BigDecimal.TEN, version));
+            mockMvc.perform(put(path).header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(put(path).header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(456L, BigDecimal.TEN, 1L))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get(path).header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void legacyBalanceEndpointCannotBypassVersioning() throws Exception {
+        var payload = objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(123L, BigDecimal.TEN, null));
+        mockMvc.perform(put(BASE_URL + "/123").with(authenticated()).header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -305,6 +305,8 @@ class AccountServiceIT extends PostgresIntegrationSupport {
             AccountDto created = accountService.createAccount(USER_ID, EMAIL_ID, request);
 
             UpdateAccountBalanceRequest updateRequest = new UpdateAccountBalanceRequest();
+
+            updateRequest.setProjectionVersion(1L);
             updateRequest.setAccountNumber(created.getAccountNumber());
             updateRequest.setBalance(BigDecimal.valueOf(5000.00));
 
@@ -319,6 +321,7 @@ class AccountServiceIT extends PostgresIntegrationSupport {
         @Test
         void testUpdateAccountBalance_AccountNotFound() {
             UpdateAccountBalanceRequest updateRequest = new UpdateAccountBalanceRequest();
+            updateRequest.setProjectionVersion(1L);
             updateRequest.setAccountNumber(99999L);
             updateRequest.setBalance(BigDecimal.valueOf(1000));
 

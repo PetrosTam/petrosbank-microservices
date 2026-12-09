@@ -13,7 +13,7 @@ import com.backendev.transactionservice.enums.TransactionType;
 import com.backendev.transactionservice.exception.InvalidAccountException;
 import com.backendev.transactionservice.mapper.AccountBalanceMapper;
 import com.backendev.transactionservice.mapper.TransactionMapper;
-import com.backendev.transactionservice.messaging.TransactionEventPublisher;
+import com.backendev.transactionservice.messaging.TransactionOutbox;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
 import com.backendev.transactionservice.repository.TransactionRepository;
 import com.backendev.transactionservice.service.AccountService;
@@ -74,7 +74,7 @@ class TransactionServiceTest {
     private TransactionHandler transactionHandler;
 
     @Mock
-    private TransactionEventPublisher eventPublisher;
+    private TransactionOutbox outbox;
 
     @InjectMocks
     private TransactionService transactionService;
@@ -145,23 +145,23 @@ class TransactionServiceTest {
     }
 
     @Test
-    void deposit_shouldPublishKafkaEvent_onSuccess() {
+    void deposit_shouldEnqueueOutboxEvent_onSuccess() {
         when(transactionHandler.processTransaction(eq(transactionRequest), eq(TransactionType.DEPOSIT), any()))
                 .thenReturn(transactionResponse);
 
         transactionService.deposit(transactionRequest);
 
-        verify(eventPublisher, times(1)).publishTransactionEvent(any(NotificationEvent.class));
+        verify(outbox, times(1)).enqueue(eq("TXN123456"), any(NotificationEvent.class));
     }
 
     @Test
-    void deposit_shouldPublishEventWithCorrectType_onSuccess() {
+    void deposit_shouldEnqueueEventWithCorrectType_onSuccess() {
         when(transactionHandler.processTransaction(eq(transactionRequest), eq(TransactionType.DEPOSIT), any()))
                 .thenReturn(transactionResponse);
 
         transactionService.deposit(transactionRequest);
 
-        verify(eventPublisher).publishTransactionEvent(argThat(event ->
+        verify(outbox).enqueue(eq("TXN123456"), argThat(event ->
                 "TRANSACTION_DEPOSITED".equals(event.getEventType()) &&
                         "Transaction Alert - Deposit".equals(event.getSubject())
         ));
@@ -196,23 +196,23 @@ class TransactionServiceTest {
     }
 
     @Test
-    void withdraw_shouldPublishKafkaEvent_onSuccess() {
+    void withdraw_shouldEnqueueOutboxEvent_onSuccess() {
         when(transactionHandler.processTransaction(eq(transactionRequest), eq(TransactionType.WITHDRAWAL), any()))
                 .thenReturn(transactionResponse);
 
         transactionService.withdraw(transactionRequest);
 
-        verify(eventPublisher, times(1)).publishTransactionEvent(any(NotificationEvent.class));
+        verify(outbox, times(1)).enqueue(eq("TXN123456"), any(NotificationEvent.class));
     }
 
     @Test
-    void withdraw_shouldPublishEventWithCorrectType_onSuccess() {
+    void withdraw_shouldEnqueueEventWithCorrectType_onSuccess() {
         when(transactionHandler.processTransaction(eq(transactionRequest), eq(TransactionType.WITHDRAWAL), any()))
                 .thenReturn(transactionResponse);
 
         transactionService.withdraw(transactionRequest);
 
-        verify(eventPublisher).publishTransactionEvent(argThat(event ->
+        verify(outbox).enqueue(eq("TXN123456"), argThat(event ->
                 "TRANSACTION_WITHDRAWAL".equals(event.getEventType()) &&
                         "Transaction Alert - Withdrawal".equals(event.getSubject())
         ));
@@ -278,7 +278,7 @@ class TransactionServiceTest {
                 ACCOUNT_NUMBER
         );
         verify(transactionMapper).toTransactionInfoList(transactions);
-        verify(eventPublisher, never()).publishTransactionEvent(any());
+        verify(outbox, never()).enqueue(any(), any());
     }
 
     @Test
@@ -366,7 +366,7 @@ class TransactionServiceTest {
         assertEquals("01 Oct 2025, 10:30 AM", result.getLastUpdated());
         verify(accountBalanceRepository).findByAccountNumber(ACCOUNT_NUMBER);
         verify(accountBalanceMapper).toAccountBalanceInfo(accountBalance);
-        verify(eventPublisher, never()).publishTransactionEvent(any());
+        verify(outbox, never()).enqueue(any(), any());
 
     }
 
@@ -381,7 +381,7 @@ class TransactionServiceTest {
         verify(accountBalanceRepository).findByAccountNumber(ACCOUNT_NUMBER);
         verify(accountBalanceMapper, never()).toAccountBalanceInfo(any());
 
-        verify(eventPublisher, never()).publishTransactionEvent(any());
+        verify(outbox, never()).enqueue(any(), any());
     }
 
     @Test

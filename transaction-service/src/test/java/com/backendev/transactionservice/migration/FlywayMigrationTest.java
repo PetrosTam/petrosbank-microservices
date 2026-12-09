@@ -19,11 +19,13 @@ class FlywayMigrationTest {
         String url = isolatedUrl();
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             Flyway flyway = flyway(url);
-            assertEquals(3, flyway.migrate().migrationsExecuted);
+            assertEquals(5, flyway.migrate().migrationsExecuted);
             flyway.validate();
             assertEquals(0, count(connection, "SELECT COUNT(*) FROM account_balances"));
             assertEquals(0, count(connection, "SELECT COUNT(*) FROM transactions"));
             assertEquals(0, count(connection, "SELECT COUNT(*) FROM transaction_idempotency"));
+            assertEquals(0, count(connection, "SELECT COUNT(*) FROM transaction_outbox"));
+            assertEquals(0, count(connection, "SELECT COUNT(*) FROM balance_projection"));
             assertEquals(0, flyway.migrate().migrationsExecuted);
         }
     }

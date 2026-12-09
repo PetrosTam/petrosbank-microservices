@@ -14,6 +14,9 @@ These guides describe the Java 25 / Spring Boot 4.2 build configuration and reta
 | [Authentication](AUTHENTICATION.md) | Registration, login, refresh and logout |
 | [Authorization boundaries](AUTHORIZATION.md) | Roles, ownership, internal service credential and management endpoints |
 | [Transaction consistency](TRANSACTION_CONSISTENCY.md) | Atomic mutations, locking and projection limitations |
+| [Durable balance projection](BALANCE_PROJECTION.md) | Atomic latest-balance intent, version fencing and recovery |
+| [Transactional outbox](TRANSACTIONAL_OUTBOX.md) | Atomic notification intents, Kafka relay and recovery limits |
+| [Notification inbox](NOTIFICATION_INBOX.md) | Durable receipt, deduplication and SMTP retry |
 | [Observability](OBSERVABILITY.md) | Actuator, correlation IDs, structured errors and log search |
 | [Testing](TESTING.md) | Test baseline, health checks and smoke tests |
 | [Troubleshooting](TROUBLESHOOTING.md) | Existing diagnostic playbook |

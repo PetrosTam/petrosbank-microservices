@@ -44,15 +44,9 @@ public class TransactionProcessor {
         return transactionMapper.toResponseWithBalance(transaction, newBalance);
     }
 
-    public void syncBalanceToAccountService(Long accountNumber, BigDecimal balance) {
-        try {
-            log.info("Syncing balance for account {}: {}", accountNumber, balance);
-            accountService.syncBalanceWithAccountService(accountNumber, balance);
-            log.info("Successfully synced balance for account {}", accountNumber);
-        } catch (Exception e) {
-            log.error("Failed to sync balance for account {} Balance: {}",
-                    accountNumber, balance, e);
-        }
+    public void syncBalanceToAccountService(Long accountNumber, BigDecimal balance, long version) {
+        // The relay owns retry handling; never swallow a failed HTTP acknowledgement.
+        accountService.syncBalanceWithAccountService(accountNumber, balance, version);
     }
     public void failTransaction(Transaction transaction, String errorMessage, Exception cause) {
         transaction.setStatus(TransactionStatus.FAILED);

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @FeignClient(name = "account-service", configuration = FeignConfig.class, primary = false)
 public interface AccountServiceClient {
@@ -23,9 +24,9 @@ public interface AccountServiceClient {
                                                                 @RequestParam Long toAccountNumber,
                                                                 @RequestParam String userId);
 
-    @PutMapping("/api/v1/accounts/{accountNumber}")
+    @PutMapping("/internal/v1/balance-projections/{accountNumber}")
     ResponseEntity<AccountResponse> updateAccountBalance(@PathVariable Long accountNumber,
-                                                         UpdateAccountBalanceRequest updateRequest);
+                                                         @RequestBody UpdateAccountBalanceRequest updateRequest);
 
 
 }

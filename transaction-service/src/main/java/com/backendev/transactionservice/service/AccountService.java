@@ -52,23 +52,18 @@ public class AccountService {
         }
     }
 
-    public void syncBalanceWithAccountService(Long accountNumber, BigDecimal newBalance) {
+    public void syncBalanceWithAccountService(Long accountNumber, BigDecimal newBalance, long version) {
+        if (newBalance == null) throw new IllegalArgumentException("Balance cannot be null");
+        if (version <= 0) throw new IllegalArgumentException("Projection version must be positive");
         try {
-            log.info("Updating account {} with balance: {}", accountNumber, newBalance);
-
-            if (newBalance == null) {
-                throw new IllegalArgumentException("Balance cannot be null");
+            var update = new UpdateAccountBalanceRequest(accountNumber, newBalance, version);
+            ResponseEntity<AccountResponse> response = accountServiceClient.updateAccountBalance(accountNumber, update);
+            if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null
+                    || !accountNumber.equals(response.getBody().getAccountNumber())) {
+                throw new InvalidAccountException("Invalid balance projection acknowledgement");
             }
-
-            UpdateAccountBalanceRequest updateRequest = new UpdateAccountBalanceRequest(accountNumber, newBalance);
-            ResponseEntity<AccountResponse> response = accountServiceClient.updateAccountBalance(accountNumber, updateRequest);
-
-            Optional.ofNullable(response.getBody())
-                    .filter(acc -> ACCOUNT_ACTIVE.equals(acc.getStatus()))
-                    .orElseThrow(() -> new InvalidAccountException("Account not found or inactive"));
-
         } catch (FeignException e) {
-            log.error("Unexpected error calling account service", e);
+            // Do not log request/response headers carrying the internal credential.
             throw new InvalidAccountException("Account validation failed", e);
         }
     }

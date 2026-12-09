@@ -7,7 +7,6 @@ import com.backendev.transactionservice.enums.TransactionStatus;
 import com.backendev.transactionservice.exception.InsufficientFundsException;
 import com.backendev.transactionservice.exception.InvalidTransactionRequestException;
 import com.backendev.transactionservice.integration.PostgresIntegrationSupport;
-import com.backendev.transactionservice.messaging.TransactionEventPublisher;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
 import com.backendev.transactionservice.repository.TransactionRepository;
 import com.backendev.transactionservice.service.AccountService;
@@ -51,6 +50,7 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
     private static final long A = 710001L;
     private static final long B = 710002L;
     @Autowired private TransactionService service;
+    @Autowired private com.backendev.transactionservice.service.BalanceProjectionRelay projectionRelay;
     @Autowired private TransactionRepository transactions;
     @Autowired private AccountBalanceRepository balances;
     @Autowired private DataSource dataSource;
@@ -58,7 +58,6 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
     @Autowired private PlatformTransactionManager transactionManager;
     @MockitoBean private AccountService accountService;
     @MockitoBean private SecurityService securityService;
-    @MockitoBean private TransactionEventPublisher eventPublisher;
 
     @BeforeEach
     void setup() {
@@ -72,10 +71,11 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
     void simultaneousFirstDepositsDoNotLoseMoney() throws Exception {
         var projected = new ConcurrentHashMap<Long, BigDecimal>();
         doAnswer(call -> { projected.put(call.getArgument(0), call.getArgument(1)); return null; })
-                .when(accountService).syncBalanceWithAccountService(anyLong(), any());
+                .when(accountService).syncBalanceWithAccountService(anyLong(), any(), anyLong());
         assertThat(race(() -> deposit(A, "10.00"), () -> deposit(A, "20.00")))
                 .containsExactlyInAnyOrder(true, true);
         assertBalance(A, "30.00");
+        assertThat(projectionRelay.publishNext()).isTrue();
         assertThat(projected.get(A)).isEqualByComparingTo("30.00");
         assertThat(balances.count()).isEqualTo(1);
         assertCompleted(2);
@@ -123,8 +123,9 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
         assertBalance(A, "100.00");
         assertBalance(B, maximum);
         assertCompleted(0);
-        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any());
-        verify(eventPublisher, never()).publishTransactionEvent(any());
+        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any(), anyLong());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_outbox", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM balance_projection", Long.class)).isZero();
     }
 
     @Test
@@ -132,8 +133,9 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
         assertThatThrownBy(() -> withdraw(A, "1.00")).isInstanceOf(InsufficientFundsException.class);
         assertThat(balances.findById(A)).isEmpty();
         assertCompleted(0);
-        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any());
-        verify(eventPublisher, never()).publishTransactionEvent(any());
+        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any(), anyLong());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_outbox", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM balance_projection", Long.class)).isZero();
     }
 
     @Test
@@ -149,21 +151,24 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
                 observedCommitted.set(rows.getLong(1) == 1);
             }
             return null;
-        }).when(accountService).syncBalanceWithAccountService(anyLong(), any());
+        }).when(accountService).syncBalanceWithAccountService(anyLong(), any(), anyLong());
         withdraw(A, "10.00");
         assertBalance(A, "0.00");
         assertCompleted(1);
+        assertThat(projectionRelay.publishNext()).isTrue();
         assertThat(observedCommitted.get()).isTrue();
-        verify(accountService).syncBalanceWithAccountService(A, new BigDecimal("0.00"));
+        verify(accountService).syncBalanceWithAccountService(A, new BigDecimal("0.00"), 1L);
     }
 
     @Test
     void mirrorFailureDoesNotRollBackCommittedMoney() {
         doThrow(new IllegalStateException("simulated mirror outage"))
-                .when(accountService).syncBalanceWithAccountService(anyLong(), any());
+                .when(accountService).syncBalanceWithAccountService(anyLong(), any(), anyLong());
         deposit(A, "10.00");
         assertBalance(A, "10.00");
         assertCompleted(1);
+        assertThat(projectionRelay.publishNext()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT attempts FROM balance_projection WHERE account_number=?", Integer.class, A)).isEqualTo(1);
     }
 
     @Test
@@ -175,8 +180,9 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
         });
         assertThat(balances.findById(A)).isEmpty();
         assertCompleted(0);
-        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any());
-        verify(eventPublisher, never()).publishTransactionEvent(any());
+        verify(accountService, never()).syncBalanceWithAccountService(anyLong(), any(), anyLong());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_outbox", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM balance_projection", Long.class)).isZero();
     }
 
     @Test
@@ -248,6 +254,7 @@ class TransactionConcurrencyIT extends PostgresIntegrationSupport {
         assertThat(balances.findById(number).orElseThrow().getBalance()).isEqualByComparingTo(expected);
     }
     private void assertCompleted(int count) {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_outbox", Long.class)).isEqualTo((long) count);
         assertThat(transactions.findAll()).hasSize(count).allSatisfy(row ->
                 assertThat(row.getStatus()).isEqualTo(TransactionStatus.COMPLETED));
     }

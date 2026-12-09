@@ -89,11 +89,11 @@ class EmailServiceTest {
     }
 
     @Test
-    void sendEmail_shouldNotThrow_whenMailSenderFails() {
+    void sendEmail_shouldPropagate_whenMailSenderFails() {
         doThrow(new MailSendException("SMTP server unavailable"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
 
-        assertDoesNotThrow(() -> emailService.sendEmail(event));
+        assertThrows(MailSendException.class, () -> emailService.sendEmail(event));
     }
 
     @Test
@@ -101,7 +101,7 @@ class EmailServiceTest {
         doThrow(new MailSendException("SMTP server unavailable"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
 
-        emailService.sendEmail(event);
+        assertThrows(MailSendException.class, () -> emailService.sendEmail(event));
 
         verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
     }

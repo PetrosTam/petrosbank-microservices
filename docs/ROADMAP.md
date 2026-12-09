@@ -12,8 +12,10 @@ This roadmap records existing capabilities and planned work. Planned features ar
 4. Adopt versioned Flyway schema and reference-data migrations.
 5. Repair integration fixtures, expand isolated infrastructure tests, and fix CI coverage and branch triggers.
 6. Harden authentication, authorization, token revocation and secret handling.
-7. Improve transaction consistency, concurrency, idempotency and event delivery reliability (evaluate a transactional outbox).
-8. Expand observability and operational verification, followed by Kubernetes and Helm deployment support.
+7. Improve transaction consistency, concurrency and HTTP request idempotency.
+8. Reliable messaging and transactional outbox, consumer inbox and durable balance projection.
+9. Expand observability and operational verification.
+10. Kubernetes and Helm deployment support.
 
 Exact dependency versions and migration choices must be verified when implementing each phase. Redis-backed active-session revocation is implemented in the token lifecycle hardening change; its deployment and runtime verification must be completed before treating it as a tested feature.
 

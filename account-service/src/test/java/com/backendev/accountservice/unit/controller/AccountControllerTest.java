@@ -346,6 +346,7 @@ class AccountControllerTest {
 
     private UpdateAccountBalanceRequest createUpdateBalanceRequest() {
         UpdateAccountBalanceRequest request = new UpdateAccountBalanceRequest();
+        request.setProjectionVersion(1L);
         request.setAccountNumber(ACCOUNT_NUMBER);
         request.setBalance(BigDecimal.valueOf(1500.00));
         return request;

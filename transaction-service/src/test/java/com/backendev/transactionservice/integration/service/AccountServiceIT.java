@@ -139,7 +139,7 @@ class AccountServiceIT {
             when(accountServiceClient.updateAccountBalance(eq(ACCOUNT_NUMBER), any(UpdateAccountBalanceRequest.class)))
                     .thenReturn(ResponseEntity.ok(accountResponse));
 
-            assertThatCode(() -> accountService.syncBalanceWithAccountService(ACCOUNT_NUMBER, BigDecimal.valueOf(5000)))
+            assertThatCode(() -> accountService.syncBalanceWithAccountService(ACCOUNT_NUMBER, BigDecimal.valueOf(5000), 1L))
                     .doesNotThrowAnyException();
 
             verify(accountServiceClient).updateAccountBalance(eq(ACCOUNT_NUMBER), any(UpdateAccountBalanceRequest.class));
@@ -147,7 +147,7 @@ class AccountServiceIT {
 
         @Test
         void shouldThrowExceptionWhenBalanceIsNull() {
-            assertThatThrownBy(() -> accountService.syncBalanceWithAccountService(ACCOUNT_NUMBER, null))
+            assertThatThrownBy(() -> accountService.syncBalanceWithAccountService(ACCOUNT_NUMBER, null, 1L))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("Balance cannot be null");
         }
@@ -160,7 +160,7 @@ class AccountServiceIT {
 
             BigDecimal testBalance = BigDecimal.valueOf(5000);
 
-            assertThatThrownBy(() -> accountService.syncBalanceWithAccountService(ACCOUNT_NUMBER, testBalance))
+            assertThatThrownBy(() -> accountService.syncBalanceWithAccountService(ACCOUNT_NUMBER, testBalance, 1L))
                     .isInstanceOf(InvalidAccountException.class)
                     .hasMessage("Account validation failed");
         }

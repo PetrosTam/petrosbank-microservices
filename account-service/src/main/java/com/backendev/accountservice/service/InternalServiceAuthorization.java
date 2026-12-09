@@ -28,6 +28,10 @@ public class InternalServiceAuthorization {
         }
     }
 
+    public static boolean isProjectionRequest(String method, String path) {
+        return "PUT".equals(method) && path != null && path.matches("/internal/v1/balance-projections/[0-9]+");
+    }
+
     public void requireTrustedService(String provided) {
         boolean valid = false;
         if (expected != null && provided != null && provided.length() == 44) {

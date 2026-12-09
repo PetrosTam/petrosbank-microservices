@@ -20,6 +20,12 @@ public class GlobalExceptionHandler {
     private static final String CORRELATION_ID_HEADER = "X-Correlation-ID";
     private static final String CORRELATION_ID_MDC_KEY = "correlationId";
 
+    @ExceptionHandler(BalanceProjectionConflictException.class)
+    public ResponseEntity<HttpErrorResponse> handleProjectionConflict(BalanceProjectionConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(buildErrorResponse(
+                HttpStatus.CONFLICT, exception.getMessage(), "Balance projection conflict."));
+    }
+
     @ExceptionHandler(AccountAlreadyExistsException.class)
     public ResponseEntity<HttpErrorResponse> handleUserExistsException(AccountAlreadyExistsException exception) {
         HttpErrorResponse httpErrorResponse = buildErrorResponse(

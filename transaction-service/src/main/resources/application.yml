@@ -9,6 +9,12 @@ spring:
   cloud:
     discovery:
       enabled: true
+    openfeign:
+      client:
+        config:
+          account-service:
+            connectTimeout: 2000
+            readTimeout: 5000
   data:
     redis:
       connect-timeout: 2s
@@ -32,14 +38,30 @@ spring:
   sql:
     init:
       mode: never
+  task:
+    scheduling:
+      pool:
+        size: 2
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 transaction:
   topic: transaction-events
+  projection:
+    enabled: true
+    poll-delay-ms: 1000
+  outbox:
+    enabled: true
+    poll-delay-ms: 1000
 
 eureka:
   client:

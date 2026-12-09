@@ -39,3 +39,9 @@ spring:
 eureka:
   client:
     enabled: false
+
+transaction:
+  projection:
+    enabled: false
+  outbox:
+    enabled: false

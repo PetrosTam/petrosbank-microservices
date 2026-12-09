@@ -29,11 +29,14 @@ public class FeignJwtRequestInterceptor implements RequestInterceptor {
         if (path.startsWith("http://") || path.startsWith("https://")) {
             path = java.net.URI.create(path).getPath();
         }
-        boolean internal = ("PUT".equals(requestTemplate.method()) && path.matches("/api/v1/accounts/[0-9]+"))
+        boolean projection = "PUT".equals(requestTemplate.method()) && path.matches("/internal/v1/balance-projections/[0-9]+");
+        boolean internal = projection || ("PUT".equals(requestTemplate.method()) && path.matches("/api/v1/accounts/[0-9]+"))
                 || ("GET".equals(requestTemplate.method()) && "/api/v1/accounts/validate-transfer".equals(path));
         if (internal && serviceSecret != null && !serviceSecret.isBlank()) {
             requestTemplate.header("X-PetrosBank-Internal-Token", serviceSecret);
         }
+        // A background projection never requires or forwards a customer token.
+        if (projection) return;
         RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
 
         if (requestAttributes instanceof ServletRequestAttributes attrs) {

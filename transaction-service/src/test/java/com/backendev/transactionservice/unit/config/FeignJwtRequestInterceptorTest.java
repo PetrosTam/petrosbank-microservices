@@ -32,6 +32,19 @@ class FeignJwtRequestInterceptorTest {
         }
     }
     @Test
+    void backgroundProjectionUsesOnlyServiceCredential() {
+        MockHttpServletRequest incoming = new MockHttpServletRequest();
+        incoming.addHeader("Authorization", "Bearer customer-token");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(incoming));
+        try {
+            var request = new RequestTemplate().method(Request.HttpMethod.PUT).uri("/internal/v1/balance-projections/123");
+            interceptor.apply(request);
+            assertEquals(java.util.List.of(secret), java.util.List.copyOf(request.headers().get("X-PetrosBank-Internal-Token")));
+            assertFalse(request.headers().containsKey("Authorization"));
+        } finally { RequestContextHolder.resetRequestAttributes(); }
+    }
+
+    @Test
     void forwardsCallerJwtButNeverCopiesUntrustedInternalCredential() {
         MockHttpServletRequest incoming = new MockHttpServletRequest();
         incoming.addHeader("Authorization", "Bearer test-access-token");

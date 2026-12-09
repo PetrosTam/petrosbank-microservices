@@ -15,6 +15,7 @@ import com.backendev.accountservice.enums.AccountStatus;
 import com.backendev.accountservice.enums.AccountType;
 import com.backendev.accountservice.exception.AccountLimitExceededException;
 import com.backendev.accountservice.exception.AccountNotFoundException;
+import com.backendev.accountservice.exception.BalanceProjectionConflictException;
 import com.backendev.accountservice.exception.InactiveAccountException;
 import com.backendev.accountservice.mapper.AccountMapper;
 import com.backendev.accountservice.messaging.AccountEventPublisher;
@@ -23,6 +24,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -111,16 +113,32 @@ public class AccountService {
     }
 
     // From Transaction service
+    @Transactional
     public AccountDto updateAccountBalance(UpdateAccountBalanceRequest updateRequest) {
-        Account account = fetchAccountFromAccountNumber(updateRequest.getAccountNumber());
+        if (updateRequest.getProjectionVersion() == null || updateRequest.getProjectionVersion() <= 0
+                || updateRequest.getBalance() == null || updateRequest.getBalance().signum() < 0) {
+            throw new IllegalArgumentException("Invalid balance projection");
+        }
+        Account account = lockAccount(updateRequest.getAccountNumber());
+        long incoming = updateRequest.getProjectionVersion();
+        if (incoming < account.getBalanceProjectionVersion()) return accountMapper.toAccountDto(account);
+        if (incoming == account.getBalanceProjectionVersion()) {
+            if (account.getBalance().compareTo(updateRequest.getBalance()) != 0) {
+                throw new BalanceProjectionConflictException("Conflicting balance at the same projection version");
+            }
+            return accountMapper.toAccountDto(account);
+        }
+        // Projection of already committed money is independent of the current account status.
         account.setBalance(updateRequest.getBalance());
+        account.setBalanceProjectionVersion(incoming);
         account.setUpdatedAt(Instant.now());
         accountRepository.save(account);
         return accountMapper.toAccountDto(account);
     }
 
+    @Transactional
     public AccountDto markAccountFrozen(@NotNull Long accountNumber) {
-        Account account = fetchAccountFromAccountNumber(accountNumber);
+        Account account = lockAccount(accountNumber);
         account.setStatus(AccountStatus.FROZEN);
         accountRepository.save(account);
         return accountMapper.toAccountDto(account);
@@ -145,6 +163,11 @@ public class AccountService {
         AccountValidationDto toAccountDto = accountMapper.toAccountValidationDto(toAccount);
 
         return new TransferValidationResponse(fromAccountDto, toAccountDto);
+    }
+
+    private Account lockAccount(Long number) {
+        return accountRepository.findForUpdate(number)
+                .orElseThrow(() -> new AccountNotFoundException(AccountConstants.ACCOUNT_NOT_FOUND + number));
     }
 
     private Account fetchAccountFromAccountNumber(Long fromAccountNumber) {

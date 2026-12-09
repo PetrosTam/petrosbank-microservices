@@ -186,23 +186,23 @@ class TransactionProcessorIT {
 
         @Test
         void shouldSyncBalanceSuccessfully() {
-            doNothing().when(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT);
+            doNothing().when(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT, 1L);
 
-            assertThatCode(() -> transactionProcessor.syncBalanceToAccountService(ACCOUNT_NUMBER, AMOUNT))
+            assertThatCode(() -> transactionProcessor.syncBalanceToAccountService(ACCOUNT_NUMBER, AMOUNT, 1L))
                     .doesNotThrowAnyException();
 
-            verify(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT);
+            verify(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT, 1L);
         }
 
         @Test
-        void shouldHandleSyncBalanceException() {
+        void shouldPropagateSyncBalanceExceptionToRelay() {
             doThrow(new RuntimeException("Sync failed")).when(accountService)
-                    .syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT);
+                    .syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT, 1L);
 
-            assertThatCode(() -> transactionProcessor.syncBalanceToAccountService(ACCOUNT_NUMBER, AMOUNT))
-                    .doesNotThrowAnyException();
+            assertThatThrownBy(() -> transactionProcessor.syncBalanceToAccountService(ACCOUNT_NUMBER, AMOUNT, 1L))
+                    .isInstanceOf(RuntimeException.class).hasMessage("Sync failed");
 
-            verify(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT);
+            verify(accountService).syncBalanceWithAccountService(ACCOUNT_NUMBER, AMOUNT, 1L);
         }
     }
     

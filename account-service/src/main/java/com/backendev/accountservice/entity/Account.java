@@ -53,4 +53,12 @@ public class Account {
 
     @UpdateTimestamp
     private Instant updatedAt;
+
+    @Column(name = "balance_projection_version", nullable = false)
+    private long balanceProjectionVersion;
+
+    public Account(Long id, Long accountNumber, String userId, String email, BigDecimal balance,
+                   String accountName, AccountType type, AccountStatus status, Instant createdAt, Instant updatedAt) {
+        this(id, accountNumber, userId, email, balance, accountName, type, status, createdAt, updatedAt, 0L);
+    }
 }

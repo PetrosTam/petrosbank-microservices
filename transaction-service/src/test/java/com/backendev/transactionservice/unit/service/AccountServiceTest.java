@@ -108,15 +108,15 @@ class AccountServiceTest {
         when(accountServiceClient.updateAccountBalance(eq(12345L), any()))
                 .thenReturn(ResponseEntity.ok(activeAccount));
 
-        accountService.syncBalanceWithAccountService(12345L, new BigDecimal("1000.00"));
+        accountService.syncBalanceWithAccountService(12345L, new BigDecimal("1000.00"), 1L);
 
-        verify(accountServiceClient).updateAccountBalance(eq(12345L), any(UpdateAccountBalanceRequest.class));
+        verify(accountServiceClient).updateAccountBalance(12345L, new UpdateAccountBalanceRequest(12345L, new BigDecimal("1000.00"), 1L));
     }
 
     @Test
     void syncBalanceWithAccountService_NullBalance_ThrowsIllegalArgumentException() {
         assertThrows(IllegalArgumentException.class,
-                () -> accountService.syncBalanceWithAccountService(12345L, null));
+                () -> accountService.syncBalanceWithAccountService(12345L, null, 1L));
 
         verifyNoInteractions(accountServiceClient);
     }
@@ -127,17 +127,17 @@ class AccountServiceTest {
                 .thenReturn(ResponseEntity.ok(null));
 
         assertThrows(InvalidAccountException.class,
-                () -> accountService.syncBalanceWithAccountService(12345L, TEST_BALANCE));
+                () -> accountService.syncBalanceWithAccountService(12345L, TEST_BALANCE, 1L));
     }
 
     @Test
-    void syncBalanceWithAccountService_InactiveAccount_ThrowsInvalidAccountException() {
-        activeAccount.setStatus("CLOSED");
+    void syncBalanceWithAccountService_WrongAccount_ThrowsInvalidAccountException() {
+        activeAccount.setAccountNumber(99999L);
         when(accountServiceClient.updateAccountBalance(eq(12345L), any()))
                 .thenReturn(ResponseEntity.ok(activeAccount));
 
         assertThrows(InvalidAccountException.class,
-                () -> accountService.syncBalanceWithAccountService(12345L, TEST_BALANCE));
+                () -> accountService.syncBalanceWithAccountService(12345L, TEST_BALANCE, 1L));
     }
 
     @Test
@@ -146,7 +146,7 @@ class AccountServiceTest {
                 .thenThrow(mock(FeignException.class));
 
         assertThrows(InvalidAccountException.class,
-                () -> accountService.syncBalanceWithAccountService(12345L, TEST_BALANCE));
+                () -> accountService.syncBalanceWithAccountService(12345L, TEST_BALANCE, 1L));
     }
 
 }

@@ -19,7 +19,7 @@ class FlywayMigrationTest {
         String url = isolatedUrl();
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             Flyway flyway = flyway(url);
-            assertEquals(1, flyway.migrate().migrationsExecuted);
+            assertEquals(2, flyway.migrate().migrationsExecuted);
             flyway.validate();
             assertEquals(0, count(connection, "SELECT COUNT(*) FROM account"));
             assertEquals(0, flyway.migrate().migrationsExecuted);

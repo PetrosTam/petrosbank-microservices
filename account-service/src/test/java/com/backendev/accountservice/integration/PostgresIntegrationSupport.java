@@ -115,7 +115,7 @@ public abstract class PostgresIntegrationSupport {
             try (var history = statement.executeQuery(
                     "SELECT count(*) FROM public.flyway_schema_history WHERE success AND version IS NOT NULL")) {
                 assertTrue(history.next());
-                assertEquals(1, history.getInt(1), "Expected Flyway migrations");
+                assertEquals(2, history.getInt(1), "Expected Flyway migrations");
             }
         }
     }

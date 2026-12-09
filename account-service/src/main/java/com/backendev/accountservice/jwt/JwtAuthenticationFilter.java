@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.backendev.accountservice.service.InternalServiceAuthorization;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,6 +40,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         log.info("JWT Filter Processing request: {} {}", method, requestPath);
 
+        if (InternalServiceAuthorization.isProjectionRequest(method, requestPath)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         if (publicEndpointMatcher.isPublicEndpoint(requestPath)) {
             log.debug("Public endpoint accessed: {}", requestPath);
             filterChain.doFilter(request, response);

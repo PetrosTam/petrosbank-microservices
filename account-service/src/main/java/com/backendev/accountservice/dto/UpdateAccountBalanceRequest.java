@@ -3,6 +3,7 @@ package com.backendev.accountservice.dto;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -21,4 +22,8 @@ public class UpdateAccountBalanceRequest {
     @DecimalMin(value = "0.00", message = "Balance must not be negative")
     @Digits(integer = 36, fraction = 2)
     private BigDecimal balance;
+
+    @NotNull(message = "Projection version is required")
+    @Positive
+    private Long projectionVersion;
 }

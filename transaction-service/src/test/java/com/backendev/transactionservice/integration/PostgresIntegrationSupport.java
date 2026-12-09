@@ -78,6 +78,8 @@ public abstract class PostgresIntegrationSupport {
         registry.add("JWT_SECRET", () -> JWT_SECRET);
         registry.add("spring.kafka.bootstrap-servers", () -> "127.0.0.1:1");
         registry.add("spring.kafka.listener.auto-startup", () -> false);
+        registry.add("transaction.outbox.enabled", () -> false);
+        registry.add("transaction.projection.enabled", () -> false);
         registry.add("spring.data.redis.url", () -> "redis://:" + REDIS_PASSWORD + "@" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379) + "/0");
         registry.add("spring.data.redis.host", REDIS::getHost);
         registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
@@ -113,10 +115,12 @@ public abstract class PostgresIntegrationSupport {
             try (var history = statement.executeQuery(
                     "SELECT count(*) FROM public.flyway_schema_history WHERE success AND version IS NOT NULL")) {
                 assertTrue(history.next());
-                assertEquals(3, history.getInt(1), "Expected Flyway migrations");
+                assertEquals(5, history.getInt(1), "Expected Flyway migrations");
             }
             // Foreign-key reservations must be removed before subclass transaction fixtures.
             // This executes only after the isolated database and migration checks above.
+            statement.executeUpdate("DELETE FROM public.balance_projection");
+            statement.executeUpdate("DELETE FROM public.transaction_outbox");
             statement.executeUpdate("DELETE FROM public.transaction_idempotency");
         }
     }

@@ -1,7 +1,6 @@
 package com.backendev.transactionservice.integration.controller;
 
 import com.backendev.transactionservice.integration.PostgresIntegrationSupport;
-import com.backendev.transactionservice.messaging.TransactionEventPublisher;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import com.backendev.transactionservice.dto.TransactionRequest;
 import com.backendev.transactionservice.dto.TransferRequest;
@@ -33,8 +32,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class TransactionControllerIT extends PostgresIntegrationSupport {
 
-    @MockitoBean
-    private TransactionEventPublisher isolatedEventPublisher;
 
     @MockitoBean
     private AccountServiceClient accountServiceClient;

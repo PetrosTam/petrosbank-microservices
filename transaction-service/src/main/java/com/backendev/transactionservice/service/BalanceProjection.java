@@ -1,50 +1,30 @@
 package com.backendev.transactionservice.service;
 
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
-import lombok.extern.slf4j.Slf4j;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Best-effort mirror update; the transaction database remains authoritative. */
+/** Coalesced, versioned mirror intent, committed atomically with the authoritative balance. */
 @Component
-@Slf4j
+@RequiredArgsConstructor
 public class BalanceProjection {
     private final AccountBalanceRepository balances;
-    private final TransactionProcessor processor;
-    private final TransactionTemplate projectionTransaction;
+    private final JdbcTemplate jdbc;
 
-    public BalanceProjection(AccountBalanceRepository balances, TransactionProcessor processor,
-                             PlatformTransactionManager transactionManager) {
-        this.balances = balances;
-        this.processor = processor;
-        this.projectionTransaction = new TransactionTemplate(transactionManager);
-        this.projectionTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    }
-
+    @Transactional(propagation = Propagation.MANDATORY)
     public void schedule(Long number) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("Balance projection requires a transaction");
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    // Read the latest committed balance, not a possibly stale response snapshot.
-                    // Serialize successful mirror writes for this account, even across instances.
-                    projectionTransaction.executeWithoutResult(status -> {
-                        var balance = balances.findForUpdate(number).orElseThrow().getBalance();
-                        processor.syncBalanceToAccountService(number, balance);
-                    });
-                } catch (RuntimeException exception) {
-                    // The money transaction has already committed. Never report it as rolled back.
-                    log.error("Post-commit balance projection failed for account {} ({})", number,
-                            exception.getClass().getSimpleName());
-                }
-            }
-        });
+        // TransactionHandler already owns this monetary row lock; the JPA query flushes the balance.
+        var balance = balances.findForUpdate(number).orElseThrow().getBalance();
+        int changed = jdbc.update("""
+                INSERT INTO balance_projection (account_number, balance, projection_version)
+                VALUES (?, ?, 1)
+                ON CONFLICT (account_number) DO UPDATE SET balance = EXCLUDED.balance,
+                    projection_version = balance_projection.projection_version + 1,
+                    attempts = 0, next_attempt_at = clock_timestamp(), delivered_at = NULL
+                """, number, balance);
+        if (changed != 1) throw new IllegalStateException("Balance projection enqueue failed");
     }
 }

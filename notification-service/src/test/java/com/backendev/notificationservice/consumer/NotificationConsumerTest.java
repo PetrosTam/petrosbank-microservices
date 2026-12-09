@@ -71,10 +71,22 @@ class NotificationConsumerTest {
 
     @Nested
     class ErrorHandling {
+        @Test
+        void shouldRejectNullPayload() {
+            assertThrows(InvalidNotificationEventException.class, () -> notificationConsumer.consumeUserEvent(null));
+            verify(notificationService, never()).processNotification(any());
+        }
+        @Test
+        void shouldRejectOversizedPayload() {
+            assertThrows(InvalidNotificationEventException.class, () -> notificationConsumer.consumeUserEvent("x".repeat(65537)));
+            verify(notificationService, never()).processNotification(any());
+        }
+
 
         @Test
-        void shouldDiscardMessage_whenJsonIsInvalid() {
-            notificationConsumer.consumeUserEvent("{ not valid json }");
+        void shouldRejectMessage_whenJsonIsInvalid() {
+            assertThrows(InvalidNotificationEventException.class,
+                    () -> notificationConsumer.consumeUserEvent("{ not valid json }"));
             verify(notificationService, never()).processNotification(any());
         }
 

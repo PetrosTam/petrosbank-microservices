@@ -11,4 +11,5 @@ public class UpdateAccountBalanceRequest {
 
     private Long accountNumber;
     private BigDecimal balance;
+    private long projectionVersion;
 }

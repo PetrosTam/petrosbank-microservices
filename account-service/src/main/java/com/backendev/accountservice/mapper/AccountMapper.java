@@ -22,6 +22,7 @@ public interface AccountMapper {
     @Mapping(target = "type", source = "accountType")
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "updatedAt", ignore = true)
+    @Mapping(target = "balanceProjectionVersion", ignore = true)
     Account toEntity(CreateAccountRequest request);
 
     AccountDto toAccountDto(Account account);

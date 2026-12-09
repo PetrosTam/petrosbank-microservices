@@ -11,7 +11,6 @@ import com.backendev.transactionservice.entity.Transaction;
 import com.backendev.transactionservice.enums.TransactionStatus;
 import com.backendev.transactionservice.enums.TransactionType;
 import com.backendev.transactionservice.exception.InvalidAccountException;
-import com.backendev.transactionservice.messaging.TransactionEventPublisher;
 import com.backendev.transactionservice.repository.AccountBalanceRepository;
 import com.backendev.transactionservice.repository.TransactionRepository;
 import com.backendev.transactionservice.service.AccountService;
@@ -29,10 +28,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,6 +43,12 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
     private TransactionRepository transactionRepository;
 
     @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    @Autowired
+    private tools.jackson.databind.json.JsonMapper json;
+
+    @Autowired
     private AccountBalanceRepository accountBalanceRepository;
 
     @MockitoBean
@@ -54,9 +56,6 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
     @MockitoBean
     private SecurityService securityService;
-
-    @MockitoBean
-    private TransactionEventPublisher eventPublisher;
 
     private static final Long ACCOUNT_NUMBER = 1234567890L;
     private static final Long TO_ACCOUNT_NUMBER = 9876543210L;
@@ -80,8 +79,6 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
         toBalance.setAccountNumber(TO_ACCOUNT_NUMBER);
         toBalance.setBalance(BigDecimal.valueOf(1000));
         accountBalanceRepository.save(toBalance);
-
-        doNothing().when(eventPublisher).publishTransactionEvent(any());
     }
 
     @Nested
@@ -112,20 +109,18 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
         }
 
         @Test
-        void deposit_shouldPublishKafkaEvent() {
+        void deposit_shouldPersistOutboxEvent() {
             transactionService.deposit(buildTransactionRequest());
 
-            verify(eventPublisher, times(1)).publishTransactionEvent(argThat(event ->
-                    "TRANSACTION_DEPOSITED".equals(event.getEventType())
-            ));
+            assertEventType("TRANSACTION_DEPOSITED");
         }
 
         @Test
-        void deposit_shouldNotPublishEvent_whenInsufficientSetup() {
+        void deposit_shouldNotPersistEvent_whenInsufficientSetup() {
             assertThatThrownBy(() -> transactionService.fetchTransactionsByAccount(99999L))
                     .isInstanceOf(InvalidAccountException.class);
 
-            verify(eventPublisher, never()).publishTransactionEvent(any());
+            assertOutboxCount(0);
         }
     }
 
@@ -163,22 +158,20 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
         }
 
         @Test
-        void withdraw_shouldPublishKafkaEvent() {
+        void withdraw_shouldPersistOutboxEvent() {
             transactionService.withdraw(buildWithdrawRequest());
 
-            verify(eventPublisher, times(1)).publishTransactionEvent(argThat(event ->
-                    "TRANSACTION_WITHDRAWAL".equals(event.getEventType())
-            ));
+            assertEventType("TRANSACTION_WITHDRAWAL");
         }
 
         @Test
-        void withdraw_shouldNotPublishEvent_whenInsufficientFunds() {
+        void withdraw_shouldNotPersistEvent_whenInsufficientFunds() {
             TransactionRequest overdraftRequest = buildOverdraftRequest();
 
             assertThatThrownBy(() -> transactionService.withdraw(overdraftRequest))
                     .isInstanceOf(RuntimeException.class);
 
-            verify(eventPublisher, never()).publishTransactionEvent(any());
+            assertOutboxCount(0);
         }
     }
 
@@ -219,12 +212,10 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
         }
 
         @Test
-        void transfer_shouldPublishKafkaEvent() {
+        void transfer_shouldPersistOutboxEvent() {
             transactionService.transfer(buildTransferRequest());
 
-            verify(eventPublisher, times(1)).publishTransactionEvent(argThat(event ->
-                    "TRANSACTION_TRANSFER".equals(event.getEventType())
-            ));
+            assertEventType("TRANSACTION_TRANSFER");
         }
 
         @Test
@@ -247,7 +238,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
             assertThat(result).hasSize(1);
             assertThat(result.get(0).getFromAccountNumber()).isEqualTo(ACCOUNT_NUMBER);
-            verify(eventPublisher, times(1)).publishTransactionEvent(any()); // only from deposit
+            assertOutboxCount(1); // only from deposit
         }
 
         @Test
@@ -278,7 +269,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
             assertThat(result).isNotNull();
             assertThat(result.getAccountNumber()).isEqualTo(ACCOUNT_NUMBER);
             assertThat(result.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(2000));
-            verify(eventPublisher, never()).publishTransactionEvent(any());
+            assertOutboxCount(0);
         }
 
         @Test
@@ -331,5 +322,14 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
         request.setAmount(AMOUNT);
         request.setDescription("Test transfer");
         return request;
+    }
+    private void assertOutboxCount(long count) {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction_outbox", Long.class)).isEqualTo(count);
+    }
+
+    private void assertEventType(String type) {
+        assertOutboxCount(1);
+        String payload = jdbc.queryForObject("SELECT payload FROM transaction_outbox", String.class);
+        assertThat(json.readValue(payload, com.backendev.transactionservice.dto.NotificationEvent.class).getEventType()).isEqualTo(type);
     }
 }
