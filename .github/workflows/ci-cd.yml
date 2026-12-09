@@ -45,6 +45,8 @@ jobs:
 
       - name: Validate Compose and build all six application images
         run: |
+          export PETROSBANK_INTERNAL_SECRET="$(openssl rand -base64 32)"
+          export REDIS_PASSWORD="$(openssl rand -hex 32)"
           docker compose --env-file .env.example config --quiet
           docker compose --project-name petrosbank-ci --env-file .env.example --parallel 2 build --pull
 

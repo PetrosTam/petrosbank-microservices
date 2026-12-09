@@ -53,6 +53,12 @@ public class GlobalExceptionHandler {
                 .body(httpErrorResponse);
     }
 
+    @ExceptionHandler(org.springframework.security.authentication.AuthenticationServiceException.class)
+    public ResponseEntity<HttpErrorResponse> handleAuthenticationServiceUnavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(buildErrorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE, "Authentication service unavailable.", "Please try signing in again later."));
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<HttpErrorResponse> handleBadCredentialsException(
             BadCredentialsException exception

@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RefreshTokenRequest {
 
+    @lombok.ToString.Exclude
+    @jakarta.validation.constraints.Size(max = 512)
     @NotBlank(message = "Refresh token is required")
     private String refreshToken;
 }

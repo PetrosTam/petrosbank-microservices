@@ -1,7 +1,6 @@
 package com.backendev.transactionservice.integration;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ActiveProfiles;
@@ -9,6 +8,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.utility.DockerImageName;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import java.time.Duration;
 
 import javax.sql.DataSource;
 import java.security.SecureRandom;
@@ -33,9 +36,14 @@ public abstract class PostgresIntegrationSupport {
             .withPassword(UUID.randomUUID().toString())
             .withReuse(false);
 
+    private static final String REDIS_PASSWORD = UUID.randomUUID().toString().replace("-", "");
+    private static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:8.12.2-alpine"))
+            .withExposedPorts(6379).withCommand("redis-server", "--requirepass", REDIS_PASSWORD).withReuse(false);
+
     static {
         // Do not use @Container with this singleton: cached Spring contexts outlive test classes.
         POSTGRES.start();
+        REDIS.start();
     }
 
     private static String newSecret() {
@@ -70,7 +78,10 @@ public abstract class PostgresIntegrationSupport {
         registry.add("JWT_SECRET", () -> JWT_SECRET);
         registry.add("spring.kafka.bootstrap-servers", () -> "127.0.0.1:1");
         registry.add("spring.kafka.listener.auto-startup", () -> false);
-        registry.add("spring.data.redis.url", () -> "redis://127.0.0.1:1");
+        registry.add("spring.data.redis.url", () -> "redis://:" + REDIS_PASSWORD + "@" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379) + "/0");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("spring.data.redis.password", () -> REDIS_PASSWORD);
         registry.add("eureka.client.enabled", () -> false);
         registry.add("spring.cloud.discovery.enabled", () -> false);
         registry.add("spring.cloud.service-registry.auto-registration.enabled", () -> false);
@@ -81,6 +92,14 @@ public abstract class PostgresIntegrationSupport {
 
     @BeforeEach
     void requireIsolatedMigratedDatabase() throws SQLException {
+        if (isolatedRedis != null) {
+            var factory = isolatedRedis.getConnectionFactory();
+            assertTrue(factory instanceof org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory);
+            var lettuce = (org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory) factory;
+            assertEquals(REDIS.getHost(), lettuce.getHostName(), "Refusing an external Redis host");
+            assertEquals(REDIS.getMappedPort(6379).intValue(), lettuce.getPort(), "Refusing an external Redis port");
+            assertEquals(0, lettuce.getDatabase());
+        }
         // Inherited setup runs before the existing subclass deleteAll() fixtures.
         try (var connection = isolatedDataSource.getConnection(); var statement = connection.createStatement()) {
             assertEquals(POSTGRES.getJdbcUrl().split("\\?", 2)[0],
@@ -100,19 +119,29 @@ public abstract class PostgresIntegrationSupport {
     }
 
     // Use the real application JWT filter/validator with an ephemeral signing key.
-    protected static RequestPostProcessor authenticated() {
-        return authenticated("user-123", "ROLE_USER");
+    @Autowired(required = false)
+    private StringRedisTemplate isolatedRedis;
+
+    protected RequestPostProcessor authenticated() {
+        return authenticated("123", "ROLE_USER");
     }
 
-    protected static RequestPostProcessor authenticated(String userId, String role) {
+    protected RequestPostProcessor authenticated(String userId, String role) {
         Instant now = Instant.now();
+        String sid = UUID.randomUUID().toString();
+        isolatedRedis.opsForValue().set("petrosbank:auth:session:" + sid, userId, Duration.ofMinutes(5));
         String token = Jwts.builder()
                 .subject("user@example.com")
+                .issuer("petrosbank-user-service")
+                .audience().add("petrosbank-api").and()
+                .claim("token_use", "access")
+                .id(UUID.randomUUID().toString())
+                .claim("sid", sid)
                 .claim("userId", userId)
                 .claim("roles", List.of(role))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plusSeconds(300)))
-                .signWith(Keys.hmacShaKeyFor(Base64.getDecoder().decode(JWT_SECRET)))
+                .signWith(new javax.crypto.spec.SecretKeySpec(Base64.getDecoder().decode(JWT_SECRET), "HmacSHA256"), Jwts.SIG.HS256)
                 .compact();
         return request -> {
             request.addHeader("Authorization", "Bearer " + token);

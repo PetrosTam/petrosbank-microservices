@@ -69,6 +69,7 @@ class TransactionServiceIT extends PostgresIntegrationSupport {
 
     @BeforeEach
     void setUp() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         transactionRepository.deleteAll();
         accountBalanceRepository.deleteAll();
 

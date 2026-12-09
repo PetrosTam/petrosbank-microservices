@@ -18,6 +18,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "refresh_tokens")
 @Data
+@lombok.ToString(onlyExplicitlyIncluded = true)
 @AllArgsConstructor
 @NoArgsConstructor
 public class RefreshToken {
@@ -27,7 +28,10 @@ public class RefreshToken {
     private Long id;
 
     @Column(nullable = false, unique = true, length = 512)
-    private String token;
+    private String tokenHash;
+
+    @Column(length = 36)
+    private String sessionId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)

@@ -790,7 +790,6 @@ try {
     $refreshResponse =
         Invoke-WithTransientRetry `
             -OperationName "refresh-token request" `
-            -RetrySafe `
             -Operation {
                 Invoke-RestMethod `
                     -Uri "$BaseUrl/api/v1/users/refresh-token" `
@@ -807,6 +806,12 @@ try {
             "a new access token."
         )
     }
+
+    if (-not $refreshResponse.refreshToken -or $refreshResponse.refreshToken -eq $refreshToken) {
+        throw "Refresh response did not rotate the refresh token."
+    }
+    $refreshToken = $refreshResponse.refreshToken
+    $accessToken = $refreshResponse.accessToken
 
     Write-Host `
         "[OK] Refresh token flow works." `

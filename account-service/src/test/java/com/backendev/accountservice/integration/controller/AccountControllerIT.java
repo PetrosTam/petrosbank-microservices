@@ -8,7 +8,6 @@ import com.backendev.accountservice.dto.CreateAccountRequest;
 import com.backendev.accountservice.dto.UpdateAccountBalanceRequest;
 import com.backendev.accountservice.enums.AccountStatus;
 import com.backendev.accountservice.enums.AccountType;
-import com.backendev.accountservice.integration.config.TestSecurityConfig;
 import com.backendev.accountservice.repository.AccountRepository;
 import com.backendev.accountservice.service.AccountService;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +35,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@Import(TestSecurityConfig.class)
 class AccountControllerIT extends PostgresIntegrationSupport {
 
     @MockitoBean
@@ -54,7 +51,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
 
     private final JsonMapper objectMapper = JsonMapper.builder().build();
     private static final String BASE_URL = "/api/v1/accounts";
-    private static final String USER_ID = "user-123";
+    private static final String USER_ID = "123";
     private static final String EMAIL_ID = "user@example.com";
 
     @BeforeEach
@@ -159,7 +156,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
             var accounts = accountRepository.findAll();
             Long accountNumber = accounts.get(0).getAccountNumber();
 
-            mockMvc.perform(get(BASE_URL + "/" + accountNumber).with(authenticated("other-user-456", "ROLE_USER")))
+            mockMvc.perform(get(BASE_URL + "/" + accountNumber).with(authenticated("456", "ROLE_USER")))
                     .andExpect(status().isForbidden());
         }
     }
@@ -179,6 +176,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
             AccountDto toAccount = accountService.createAccount(USER_ID, EMAIL_ID, request);
 
             mockMvc.perform(get(BASE_URL + "/validate-transfer").with(authenticated())
+                            .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
                             .param("fromAccountNumber", fromAccount.getAccountNumber().toString())
                             .param("toAccountNumber", toAccount.getAccountNumber().toString())
                             .param("userId", USER_ID))
@@ -204,6 +202,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
             updateRequest.setBalance(BigDecimal.valueOf(5000.00));
 
             mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber()).with(authenticated())
+                            .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(updateRequest)))
                     .andExpect(status().isOk());
@@ -211,6 +210,84 @@ class AccountControllerIT extends PostgresIntegrationSupport {
             var accounts = accountRepository.findAll();
             assertThat(accounts.get(0).getBalance()).isEqualTo(BigDecimal.valueOf(5000.00));
         }
+    }
+
+    @Test
+    void customerCannotOverwriteBalanceWithoutServiceCredential() throws Exception {
+        CreateAccountRequest request = new CreateAccountRequest();
+        request.setAccountType(AccountType.SAVINGS);
+        AccountDto account = accountService.createAccount(USER_ID, EMAIL_ID, request);
+        var update = new UpdateAccountBalanceRequest(account.getAccountNumber(), BigDecimal.valueOf(999));
+        mockMvc.perform(put(BASE_URL + "/" + account.getAccountNumber()).with(authenticated())
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isForbidden());
+        for (String credential : new String[]{"", "invalid"}) {
+            mockMvc.perform(put(BASE_URL + "/" + account.getAccountNumber()).with(authenticated())
+                            .header("X-PetrosBank-Internal-Token", credential)
+                            .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(update)))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(accountRepository.findAll().get(0).getBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void customerCannotInvokeInternalTransferValidation() throws Exception {
+        CreateAccountRequest request = new CreateAccountRequest();
+        request.setAccountType(AccountType.SAVINGS);
+        AccountDto account = accountService.createAccount(USER_ID, EMAIL_ID, request);
+        mockMvc.perform(get(BASE_URL + "/validate-transfer").with(authenticated())
+                        .param("fromAccountNumber", account.getAccountNumber().toString())
+                        .param("toAccountNumber", account.getAccountNumber().toString())
+                        .param("userId", USER_ID))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void accountStatusIsScopedToTheAuthenticatedOwner() throws Exception {
+        CreateAccountRequest request = new CreateAccountRequest();
+        request.setAccountType(AccountType.SAVINGS);
+        AccountDto account = accountService.createAccount(USER_ID, EMAIL_ID, request);
+        mockMvc.perform(get(BASE_URL + "/" + account.getAccountNumber() + "/status").with(authenticated()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.accountNumber").value(account.getAccountNumber()));
+        mockMvc.perform(get(BASE_URL + "/" + account.getAccountNumber() + "/status")
+                        .with(authenticated("456", "ROLE_USER")))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void trustedServiceCannotUseMismatchedBalanceAccountNumbers() throws Exception {
+        var update = new UpdateAccountBalanceRequest(123L, BigDecimal.TEN);
+        mockMvc.perform(put(BASE_URL + "/456").with(authenticated())
+                        .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(update)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void transferValidationRejectsForgedUserIdEvenWithServiceCredential() throws Exception {
+        CreateAccountRequest request = new CreateAccountRequest();
+        request.setAccountType(AccountType.SAVINGS);
+        AccountDto account = accountService.createAccount(USER_ID, EMAIL_ID, request);
+        mockMvc.perform(get(BASE_URL + "/validate-transfer").with(authenticated("456", "ROLE_USER"))
+                        .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                        .param("fromAccountNumber", account.getAccountNumber().toString())
+                        .param("toAccountNumber", account.getAccountNumber().toString())
+                        .param("userId", USER_ID))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void internalCredentialWithoutUserJwtIsRejected() throws Exception {
+        mockMvc.perform(put(BASE_URL + "/123")
+                        .header("X-PetrosBank-Internal-Token", INTERNAL_SECRET)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateAccountBalanceRequest(123L, BigDecimal.TEN))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void otherActuatorEndpointsAreForbiddenEvenForAuthenticatedUser() throws Exception {
+        mockMvc.perform(get("/actuator/env").with(authenticated())).andExpect(status().isForbidden());
     }
 
     @Nested
@@ -252,7 +329,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
 
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
-            mockMvc.perform(delete(BASE_URL + "/" + createdAccount.getAccountNumber()).with(authenticated("admin", "ROLE_ADMIN")))
+            mockMvc.perform(delete(BASE_URL + "/" + createdAccount.getAccountNumber()).with(authenticated("999", "ROLE_ADMIN")))
                     .andExpect(status().isOk());
 
             var accounts = accountRepository.findAll();
@@ -283,7 +360,7 @@ class AccountControllerIT extends PostgresIntegrationSupport {
 
             AccountDto createdAccount = accountService.createAccount(USER_ID, EMAIL_ID, createRequest);
 
-            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber() + "/status").with(authenticated("admin", "ROLE_ADMIN")))
+            mockMvc.perform(put(BASE_URL + "/" + createdAccount.getAccountNumber() + "/status").with(authenticated("999", "ROLE_ADMIN")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("FROZEN"));
 

@@ -14,7 +14,9 @@ import java.util.List;
 @Builder
 public class AuthResponse {
 
+    @lombok.ToString.Exclude
     private String accessToken;
+    @lombok.ToString.Exclude
     private String refreshToken;
     private String email;
     private List<String> roles;

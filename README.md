@@ -8,7 +8,7 @@ It is a development and learning project, not a production banking system. The r
 
 ![PetrosBank system architecture](docs/assets/banking-app-architecture.png)
 
-The API Gateway routes requests to independently developed services. Eureka provides service discovery, PostgreSQL stores service-owned data, and Kafka transports application events. Redis infrastructure is present for planned token revocation improvements.
+The API Gateway routes requests to independently developed services. Eureka provides service discovery, PostgreSQL stores service-owned data, and Kafka transports application events. Redis stores active authentication sessions and supports cross-service access-token revocation.
 
 | Component | Port | Responsibility |
 |---|---:|---|
@@ -40,7 +40,7 @@ See the [architecture guide](docs/ARCHITECTURE.md) for additional details.
 | Testing | JUnit, Mockito, Spring Boot Test, H2, JaCoCo |
 | Diagnostics | Spring Boot Actuator, correlation IDs, application logs |
 
-The Maven reactor targets Java 25 and uses a shared Spring Boot parent and Spring Cloud BOM. Integration-test remediation and full production validation remain outstanding.
+The Maven reactor targets Java 25 and uses a shared Spring Boot parent and Spring Cloud BOM. Integration testing is automated through Maven Failsafe and Testcontainers; full production validation remains outstanding.
 
 ## Getting started
 
@@ -52,7 +52,7 @@ Set-Location petrosbank-microservices
 Copy-Item .env.example .env
 ```
 
-Set a new local JWT secret and review the database and mail settings in `.env` before starting the services. Never commit `.env`.
+Set a new local JWT secret and a separate `PETROSBANK_INTERNAL_SECRET` in `.env` (see [Authorization boundaries](docs/AUTHORIZATION.md)), and review the database and mail settings before starting the services. Never commit `.env`.
 
 ```powershell
 mvn clean package "-DskipTests"
@@ -75,14 +75,14 @@ Run the standard Maven test suite with JDK 25:
 mvn clean test
 ```
 
-Commit 68 passed 287 standard tests, five PostgreSQL Flyway migrations and two seven-check API smoke runs. The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
+Commit 69 passed 482 tests (287 standard and 195 integration) on Windows and GitHub Actions. The authorization changes target 501 tests, pending execution. The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
 
 ```powershell
 mvn -B -ntp clean verify "-DskipITs=false"
 python scripts/check-test-reports.py
 ```
 
-Docker must be running for full verification. See the [testing guide](docs/TESTING.md) for historical results, current test targets, and limitations; the new CI results require actual execution.
+Docker must be running for full verification. See the [testing guide](docs/TESTING.md) for historical results, current test targets, and limitations; new changes require actual execution.
 
 ## Documentation
 

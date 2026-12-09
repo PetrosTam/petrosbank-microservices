@@ -1,6 +1,8 @@
 package com.backendev.userservice.unit.jwt;
 
 import com.backendev.userservice.security.AppUserServiceDetails;
+import com.backendev.userservice.security.AppUserDetails;
+import static org.mockito.Mockito.mock;
 import com.backendev.userservice.security.jwt.JwtFilter;
 import com.backendev.userservice.security.jwt.JwtService;
 import jakarta.servlet.FilterChain;
@@ -14,9 +16,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 
 import java.io.IOException;
 import java.util.List;
@@ -91,11 +91,10 @@ class JwtFilterTest {
         request.setRequestURI("/api/protected");
         request.addHeader("Authorization", "Bearer " + token);
 
-        UserDetails userDetails = new org.springframework.security.core.userdetails.User(
-                username,
-                "password",
-                List.of(new SimpleGrantedAuthority("ROLE_USER"))
-        );
+        AppUserDetails userDetails = mock(AppUserDetails.class);
+        when(userDetails.getUsername()).thenReturn(username);
+        when(userDetails.getId()).thenReturn(123L);
+        when(jwtService.extractUserId(token)).thenReturn("123");
 
         when(jwtService.extractUsername(token)).thenReturn(username);
         when(userServiceDetails.loadUserByUsername(username)).thenReturn(userDetails);
@@ -132,4 +131,17 @@ class JwtFilterTest {
         assertEquals("user", SecurityContextHolder.getContext().getAuthentication().getName());
     }
 
+    @Test
+    void rejectsSignedSubjectWithDifferentUserId() throws Exception {
+        String token = "valid.jwt.token";
+        request.setRequestURI("/api/protected");
+        request.addHeader("Authorization", "Bearer " + token);
+        AppUserDetails principal = mock(AppUserDetails.class);
+        when(principal.getId()).thenReturn(123L);
+        when(jwtService.extractUsername(token)).thenReturn("user@example.com");
+        when(jwtService.extractUserId(token)).thenReturn("456");
+        when(userServiceDetails.loadUserByUsername("user@example.com")).thenReturn(principal);
+        jwtFilter.doFilter(request, response, filterChain);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
 }

@@ -13,7 +13,6 @@ import com.backendev.accountservice.enums.AccountType;
 import com.backendev.accountservice.exception.AccountLimitExceededException;
 import com.backendev.accountservice.exception.AccountNotFoundException;
 import com.backendev.accountservice.exception.InactiveAccountException;
-import com.backendev.accountservice.integration.config.TestSecurityConfig;
 import com.backendev.accountservice.messaging.AccountEventPublisher;
 import com.backendev.accountservice.repository.AccountRepository;
 import com.backendev.accountservice.service.AccountService;
@@ -23,7 +22,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +39,6 @@ import static org.mockito.Mockito.verify;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Transactional
-@Import(TestSecurityConfig.class)
 class AccountServiceIT extends PostgresIntegrationSupport {
 
     @Autowired

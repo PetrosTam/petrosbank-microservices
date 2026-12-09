@@ -59,6 +59,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(httpErrorResponse);
     }
 
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<HttpErrorResponse> handleOwnershipDenied(SecurityException exception) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(buildErrorResponse(
+                HttpStatus.FORBIDDEN, "Account access denied", "You do not own this account."));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<HttpErrorResponse> handleGenericException(Exception exception) {
         HttpErrorResponse httpErrorResponse = buildErrorResponse(

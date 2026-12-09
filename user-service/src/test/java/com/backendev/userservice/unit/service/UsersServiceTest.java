@@ -63,7 +63,7 @@ class UsersServiceTest {
 
     @BeforeEach
     void setUp() {
-        roles = new Roles(1L, "USER_ROLE");
+        roles = new Roles(1L, "ROLE_USER");
         registrationRequest = new UserRegistrationRequest("John", "Doe","johndoe@test.com",
                 "password123", "436587905", Set.of("ROLE_USER"));
 
@@ -90,7 +90,8 @@ class UsersServiceTest {
 
         assertEquals("johndoe@test.com", response.getEmail());
         assertEquals(Set.of("ROLE_USER"), response.getRoles());
-        verify(usersRepository, times(2)).save(userEntity); // once before roles, once after
+        verify(usersRepository, times(1)).save(userEntity);
+        assertEquals(Set.of(roles), userEntity.getRoles());
     }
 
     @Test
@@ -149,13 +150,10 @@ class UsersServiceTest {
 
     @Test
     void registerUser_shouldThrowException_whenRoleNotFound() {
-        when(usersRepository.existsByEmail("johndoe@example.com")).thenReturn(false);
-        when(userMapper.toEntity(registrationRequest)).thenReturn(userEntity);
-        when(passwordEncoder.encode("password123")).thenReturn("encodedPassword");
-        when(usersRepository.save(userEntity)).thenReturn(userEntity);
         when(rolesRepository.findByName("ROLE_USER")).thenReturn(Optional.empty());
 
         assertThrows(RuntimeException.class, () -> usersService.registerUser(registrationRequest), "Expected RuntimeException for missing role");
+        verify(usersRepository, never()).save(any());
     }
 
     @Test

@@ -12,5 +12,6 @@ import lombok.NoArgsConstructor;
 public class AuthRequest {
 
     private String email;
+    @lombok.ToString.Exclude
     private String password;
 }

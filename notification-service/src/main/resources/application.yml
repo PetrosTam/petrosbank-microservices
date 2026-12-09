@@ -83,10 +83,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,metrics,info,env
+        include: health
   endpoint:
     health:
-      show-details: when-authorized
+      show-details: never
   info:
     env:
       enabled: true

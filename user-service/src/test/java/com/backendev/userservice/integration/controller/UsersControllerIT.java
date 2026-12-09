@@ -219,6 +219,26 @@ class UsersControllerIT extends PostgresIntegrationSupport {
                 .andExpect(content().string(containsString("This endpoint can be accessed by all the users!")));
     }
 
+    @Test
+    void registrationWithoutRolesUsesServerDefault() throws Exception {
+        UserRegistrationRequest request = new UserRegistrationRequest("Jane", "Doe", "jane@example.com",
+                "password123", "1234567890", null);
+        mockMvc.perform(post(BASE_URL + "/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.roles[0]").value("ROLE_USER"));
+    }
+
+    @Test
+    void registrationCannotGrantAdministratorRole() throws Exception {
+        UserRegistrationRequest request = new UserRegistrationRequest("Jane", "Doe", "jane@example.com",
+                "password123", "1234567890", Set.of("ROLE_USER", "ROLE_ADMIN"));
+        mockMvc.perform(post(BASE_URL + "/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThat(usersRepository.findByEmail("jane@example.com")).isEmpty();
+    }
+
     private Authentication createMockAuthentication(Long userId, String email) {
         Roles userRole = new Roles();
         userRole.setName("ROLE_USER");

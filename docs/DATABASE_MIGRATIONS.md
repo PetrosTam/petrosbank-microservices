@@ -6,7 +6,7 @@ Flyway owns schema creation and versioning in the four database-backed services.
 
 | Service | Migrations | Application tables |
 |---|---|---|
-| User | V1 schema, V2 default roles | users, roles, user_roles, refresh_tokens, audit_logs |
+| User | V1 schema, V2 default roles, V3 token storage | users, roles, user_roles, refresh_tokens, audit_logs |
 | Account | V1 schema | account |
 | Transaction | V1 schema | account_balances, transactions |
 | Notification | V1 schema | processed_events |
@@ -19,7 +19,7 @@ Use a new, isolated Compose project and new volumes. Build fresh JARs before sta
 
 ## Existing data: stop before migrating
 
-Commit 67 volumes initialized by Hibernate and older PostgreSQL 15 volumes are not automatically adopted. Flyway automatic baselining is disabled and clean is disabled. A non-empty schema without history should fail startup; do not enable baseline-on-migrate, repair checksums, edit applied migrations, or delete volumes merely to make startup pass. Retain the old project and take verified backups before any explicit adoption. Compare actual types, defaults, constraints, indexes, data and role identifiers to the versioned schema. Plan and test a separate baseline/adoption migration on a restored copy before operating on retained data. No existing-data migration is provided here.
+Commit 67 volumes initialized by Hibernate and older PostgreSQL 15 volumes are not automatically adopted. Flyway automatic baselining is disabled and clean is disabled. A non-empty schema without history should fail startup; do not enable baseline-on-migrate, repair checksums, edit applied migrations, or delete volumes merely to make startup pass. Retain the old project and take verified backups before any explicit adoption. Compare actual types, defaults, constraints, indexes, data and role identifiers to the versioned schema. Plan and test a separate baseline/adoption migration on a restored copy before operating on retained data. No automatic adoption of unmanaged databases is provided. User V3 is a versioned migration from a managed V2 schema; it deliberately invalidates existing credentials while retaining rows. See [Authentication](AUTHENTICATION.md) before upgrading retained data.
 
 ## Subsequent changes
 

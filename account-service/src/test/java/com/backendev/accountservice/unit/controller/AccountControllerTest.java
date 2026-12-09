@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import com.backendev.accountservice.service.InternalServiceAuthorization;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -50,6 +52,10 @@ class AccountControllerTest {
 
     @Mock
     private SecurityService securityService;
+
+    private static final String INTERNAL_SECRET = java.util.Base64.getEncoder().encodeToString(new java.security.SecureRandom().generateSeed(32));
+    @Spy
+    private InternalServiceAuthorization internalAuthorization = new InternalServiceAuthorization(INTERNAL_SECRET);
 
     @InjectMocks
     private AccountController accountController;
@@ -173,6 +179,7 @@ class AccountControllerTest {
         when(accountService.updateAccountBalance(request)).thenReturn(expectedResponse);
         
         mockMvc.perform(put("/api/v1/accounts/{accountNumber}", ACCOUNT_NUMBER)
+                        .header(InternalServiceAuthorization.HEADER, INTERNAL_SECRET)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -189,6 +196,7 @@ class AccountControllerTest {
         UpdateAccountBalanceRequest invalidRequest = new UpdateAccountBalanceRequest();
         
         mockMvc.perform(put("/api/v1/accounts/{accountNumber}", ACCOUNT_NUMBER)
+                        .header(InternalServiceAuthorization.HEADER, INTERNAL_SECRET)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest());
@@ -217,10 +225,13 @@ class AccountControllerTest {
     }
 
     @Test
-    void fetchAccountBalance_ShouldReturnNull() throws Exception {
+    void fetchAccountBalance_ShouldReturnOwnedAccountDetails() throws Exception {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
+        when(accountService.fetchAccountDetails(ACCOUNT_NUMBER, USER_ID)).thenReturn(createAccountDetailsDto());
         mockMvc.perform(get("/api/v1/accounts/{accountNumber}/status", ACCOUNT_NUMBER))
                 .andExpect(status().isOk())
-                .andExpect(content().string(""));
+                .andExpect(jsonPath("$.accountNumber").value(ACCOUNT_NUMBER))
+                .andExpect(jsonPath("$.userId").value(USER_ID));
     }
 
     @Test

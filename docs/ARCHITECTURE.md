@@ -88,4 +88,4 @@ The project includes practical enterprise backend features such as:
 - Request duration logging
 - Structured error responses
 
-Redis 8.12 infrastructure is included in Compose; the token blacklist implementation remains planned. The diagram represents the historical baseline topology, not the current KRaft deployment. See [Roadmap](ROADMAP.md) for future changes.
+Redis 8.12 stores password-protected active session markers, checked by all three resource services; the authentication protocol is described in [Authentication](AUTHENTICATION.md). The diagram represents the historical baseline topology, not the current KRaft deployment. See [Roadmap](ROADMAP.md) for future changes.

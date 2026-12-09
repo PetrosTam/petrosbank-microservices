@@ -43,7 +43,7 @@ class JwtAuthenticationEntryPointTest {
     @Test
     void shouldSetUnauthorizedStatusAndJsonContentType() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/users");
-        when(authException.getMessage()).thenReturn("Token expired");
+
         when(response.getWriter()).thenReturn(printWriter);
 
         entryPoint.commence(request, response, authException);
@@ -55,36 +55,36 @@ class JwtAuthenticationEntryPointTest {
     @Test
     void shouldWriteCorrectJsonErrorResponse() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/users");
-        when(authException.getMessage()).thenReturn("Invalid token");
+
         when(response.getWriter()).thenReturn(printWriter);
 
         entryPoint.commence(request, response, authException);
 
-        String expectedJson = "{\"error\":\"Unauthorized\",\"message\":\"Invalid token\",\"path\":\"/api/users\"}";
+        String expectedJson = "{\"error\":\"Unauthorized\",\"message\":\"Authentication failed\",\"path\":\"/api/users\"}";
         assertThat(stringWriter.toString()).hasToString(expectedJson);
     }
 
     @Test
-    void shouldHandleNullExceptionMessage() throws Exception {
+    void shouldReturnGenericMessageWithoutReadingException() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/orders");
-        when(authException.getMessage()).thenReturn(null);
+
         when(response.getWriter()).thenReturn(printWriter);
         
         entryPoint.commence(request, response, authException);
 
-        String expectedJson = "{\"error\":\"Unauthorized\",\"message\":\"null\",\"path\":\"/api/orders\"}";
+        String expectedJson = "{\"error\":\"Unauthorized\",\"message\":\"Authentication failed\",\"path\":\"/api/orders\"}";
         assertThat(stringWriter.toString()).hasToString(expectedJson);
     }
 
     @Test
     void shouldHandleSpecialCharactersInPath() throws Exception {
         when(request.getRequestURI()).thenReturn("/api/users/test@example.com");
-        when(authException.getMessage()).thenReturn("Access denied");
+
         when(response.getWriter()).thenReturn(printWriter);
         
         entryPoint.commence(request, response, authException);
         
-        String expectedJson = "{\"error\":\"Unauthorized\",\"message\":\"Access denied\",\"path\":\"/api/users/test@example.com\"}";
+        String expectedJson = "{\"error\":\"Unauthorized\",\"message\":\"Authentication failed\",\"path\":\"/api/users/test@example.com\"}";
         assertThat(stringWriter.toString()).hasToString(expectedJson);
     }
 

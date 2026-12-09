@@ -251,6 +251,7 @@ class TransactionServiceTest {
 
     @Test
     void fetchTransactionsByAccount_Success() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         List<Transaction> transactions = Collections.singletonList(transaction);
         List<TransactionInfo> transactionInfoList = Collections.singletonList(transactionInfo);
 
@@ -282,6 +283,7 @@ class TransactionServiceTest {
 
     @Test
     void fetchTransactionsByAccount_NoTransactions_ReturnsEmptyList() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         List<Transaction> transactions = Collections.emptyList();
         List<TransactionInfo> transactionInfoList = Collections.emptyList();
 
@@ -310,6 +312,7 @@ class TransactionServiceTest {
 
     @Test
     void fetchTransactionsByAccount_MultipleTransactions_ReturnsAll() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         Transaction incomingTransaction = new Transaction();
         incomingTransaction.setTransactionId("TXN789012");
         incomingTransaction.setFromAccountNumber(TO_ACCOUNT_NUMBER);
@@ -351,6 +354,7 @@ class TransactionServiceTest {
 
     @Test
     void fetchAccountBalance_Success() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         when(accountBalanceRepository.findByAccountNumber(ACCOUNT_NUMBER)).thenReturn(Optional.of(accountBalance));
         when(accountBalanceMapper.toAccountBalanceInfo(accountBalance)).thenReturn(accountBalanceInfo);
 
@@ -368,6 +372,7 @@ class TransactionServiceTest {
 
     @Test
     void fetchAccountBalance_AccountNotFound_ThrowsException() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         when(accountBalanceRepository.findByAccountNumber(ACCOUNT_NUMBER)).thenReturn(Optional.empty());
 
         assertThrows(InvalidAccountException.class,
@@ -381,6 +386,7 @@ class TransactionServiceTest {
 
     @Test
     void fetchTransactionsByAccount_AccountNotFound_ThrowsException() {
+        when(securityService.getCurrentUserId()).thenReturn(USER_ID);
         when(accountBalanceRepository.findByAccountNumber(ACCOUNT_NUMBER))
                 .thenReturn(Optional.empty());
 

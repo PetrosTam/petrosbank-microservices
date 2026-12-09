@@ -38,6 +38,9 @@ class PublicEndpointMatcherTest {
             "/private/endpoint",
             "/some/api/public",
             "/API/PUBLIC/test",
+            "/actuator/env",
+            "/actuator/health-evil",
+            "/api/publicity",
             ""
     })
     void shouldNotMatchPrivateEndpoints(String path) {

@@ -61,9 +61,23 @@ class TransactionControllerIT extends PostgresIntegrationSupport {
 
     @BeforeEach
     void setUp() {
-        TestFeignConfig.stubAccountService(accountServiceClient, ACCOUNT_NUMBER, TO_ACCOUNT_NUMBER, "user-123");
+        TestFeignConfig.stubAccountService(accountServiceClient, ACCOUNT_NUMBER, TO_ACCOUNT_NUMBER, "123");
         transactionRepository.deleteAll();
         accountBalanceRepository.deleteAll();
+    }
+
+    @Test
+    void anotherCustomersBalanceCannotBeRead() throws Exception {
+        balanceManager.updateAccountBalance(TO_ACCOUNT_NUMBER, BigDecimal.TEN);
+        mockMvc.perform(get("/api/v1/transactions/balance/{accountNumber}", TO_ACCOUNT_NUMBER).with(authenticated()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anotherCustomersHistoryCannotBeRead() throws Exception {
+        balanceManager.updateAccountBalance(TO_ACCOUNT_NUMBER, BigDecimal.TEN);
+        mockMvc.perform(get("/api/v1/transactions/account/{accountNumber}", TO_ACCOUNT_NUMBER).with(authenticated()))
+                .andExpect(status().isForbidden());
     }
 
     @Nested

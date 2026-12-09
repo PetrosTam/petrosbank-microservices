@@ -20,8 +20,9 @@ public final class TestFeignConfig {
         AccountResponse from = account(fromNumber, userId);
         AccountResponse to = account(toNumber, "recipient-456");
 
-        when(mock.getAccount(fromNumber)).thenReturn(ResponseEntity.ok(from));
-        when(mock.getAccount(toNumber)).thenReturn(ResponseEntity.ok(to));
+        when(mock.getAccount(any(Long.class))).thenThrow(new com.backendev.transactionservice.exception.InvalidAccountException("Account not found"));
+        org.mockito.Mockito.doReturn(ResponseEntity.ok(from)).when(mock).getAccount(fromNumber);
+        org.mockito.Mockito.doReturn(ResponseEntity.ok(to)).when(mock).getAccount(toNumber);
         when(mock.updateAccountBalance(eq(fromNumber), any(UpdateAccountBalanceRequest.class)))
                 .thenReturn(ResponseEntity.ok(from));
         when(mock.updateAccountBalance(eq(toNumber), any(UpdateAccountBalanceRequest.class)))

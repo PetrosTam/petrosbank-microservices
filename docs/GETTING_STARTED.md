@@ -16,7 +16,7 @@ Set-Location petrosbank-microservices
 Copy-Item .env.example .env
 ```
 
-Review [Configuration](CONFIGURATION.md) before starting containers. Generate a local-only JWT secret; do not use the example placeholder or actual production credentials. Avoid overwriting an existing `.env`.
+Review [Configuration](CONFIGURATION.md) before starting containers. Generate a local-only JWT secret and independent `PETROSBANK_INTERNAL_SECRET` and `REDIS_PASSWORD` values as described in [Authorization boundaries](AUTHORIZATION.md); do not use the example placeholder or actual production credentials. Avoid overwriting an existing `.env`.
 
 ## Start and inspect
 

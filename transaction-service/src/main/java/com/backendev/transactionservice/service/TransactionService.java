@@ -74,6 +74,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<TransactionInfo> fetchTransactionsByAccount(Long accountNumber) {
+        accountService.validateAccountAndOwnership(accountNumber, securityService.getCurrentUserId());
         log.debug("Fetching transactions for account: {}", accountNumber);
 
         accountBalanceRepository.findByAccountNumber(accountNumber)
@@ -92,6 +93,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public AccountBalanceInfo fetchAccountBalance(Long accountNumber) {
+        accountService.validateAccountAndOwnership(accountNumber, securityService.getCurrentUserId());
         log.debug("Fetching account balance for account: {}", accountNumber);
 
         return accountBalanceRepository.findByAccountNumber(accountNumber)

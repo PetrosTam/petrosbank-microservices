@@ -31,7 +31,9 @@ public class SecurityConfig {
         return httpSecurity
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/**").permitAll()
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator/**").denyAll()
                         .requestMatchers("/api/v1/accounts/me/**").hasRole("USER")
                         .requestMatchers("/api/v1/accounts/**").hasRole("ADMIN")
                         .requestMatchers(getPublicEndpoints()).permitAll()

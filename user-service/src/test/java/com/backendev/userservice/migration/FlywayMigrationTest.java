@@ -19,7 +19,7 @@ class FlywayMigrationTest {
         String url = isolatedUrl();
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             Flyway flyway = flyway(url);
-            assertEquals(2, flyway.migrate().migrationsExecuted);
+            assertEquals(3, flyway.migrate().migrationsExecuted);
             flyway.validate();
             assertEquals(0, count(connection, "SELECT COUNT(*) FROM users"));
             assertEquals(2, count(connection, "SELECT COUNT(*) FROM roles"));
@@ -46,6 +46,23 @@ class FlywayMigrationTest {
             statement.execute("INSERT INTO retained_data VALUES (1)");
             assertThrows(FlywayException.class, () -> flyway(url).migrate());
             assertEquals(1, count(connection, "SELECT COUNT(*) FROM retained_data"));
+        }
+    }
+
+    @Test
+    void invalidatesLegacyPlaintextWithoutDeletingItsRow() throws SQLException {
+        String url = isolatedUrl();
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             var statement = connection.createStatement()) {
+            Flyway.configure().dataSource(url, "sa", "").locations("classpath:db/migration")
+                    .target("2").load().migrate();
+            statement.execute("INSERT INTO users (id, email) VALUES (10, 'legacy@example.invalid')");
+            statement.execute("INSERT INTO refresh_tokens (created_at, expiry_date, revoked, token, user_id) "
+                    + "VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE, 'legacy-secret', 10)");
+            assertEquals(1, flyway(url).migrate().migrationsExecuted);
+            assertEquals(1, count(connection, "SELECT COUNT(*) FROM refresh_tokens"));
+            assertEquals(1, count(connection, "SELECT COUNT(*) FROM refresh_tokens WHERE revoked = TRUE AND token_hash LIKE 'legacy-invalid-%'"));
+            assertEquals(0, count(connection, "SELECT COUNT(*) FROM refresh_tokens WHERE token_hash = 'legacy-secret'"));
         }
     }
 

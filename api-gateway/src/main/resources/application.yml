@@ -11,8 +11,9 @@ spring:
         webflux:
           discovery:
             locator:
-              enabled: true
-              lower-case-service-id: true
+              enabled: false
+          default-filters:
+            - RemoveRequestHeader=X-PetrosBank-Internal-Token
           routes:
             - id: user-service
               uri: lb://USER-SERVICE
@@ -53,10 +54,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health
   endpoint:
     health:
-      show-details: always
+      show-details: never
   info:
     env:
       enabled: true

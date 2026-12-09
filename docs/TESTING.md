@@ -19,7 +19,7 @@ No integration tests were reported skipped. This is a failing baseline, not a pa
 
 ## Java 25 migration validation
 
-The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. Commit 68 subsequently passed 287 standard tests and two seven-check smoke runs against fresh PostgreSQL 18.7 databases, including restart validation. The new CI and integration results must be verified independently.
+The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. Commit 68 subsequently passed 287 standard tests and two seven-check smoke runs against fresh PostgreSQL 18.7 databases, including restart validation. Commit 69 subsequently passed 287 standard and 195 integration tests on Windows and GitHub Actions (Linux).
 
 ## Standard tests
 
@@ -46,11 +46,11 @@ mvn -B -ntp --fail-at-end clean verify "-DskipITs=false"
 python scripts/check-test-reports.py
 ```
 
-`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the existing 19 `*IT` classes. The test report gate requires at least 287 standard tests and 195 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
+`mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the 20 `*IT` classes. The test report gate requires at least 326 standard tests and 214 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
 
-Database-backed integration tests inherit `PostgresIntegrationSupport`. Each module's test JVM creates a unique non-reusable PostgreSQL 18.7 Testcontainers database, supplies both datasource and Flyway settings dynamically, and verifies the actual database, server version, and Flyway history before test setup deletes rows. JPA slices explicitly retain the PostgreSQL datasource and import Flyway auto-configuration. No Compose database volumes are mounted or reused. Do not disable Testcontainers cleanup or point the tests at retained data. Run without external datasource or Testcontainers image-substitution overrides. Missing Docker is a test failure, not a skipped suite.
+Database-backed integration tests inherit `PostgresIntegrationSupport`. Each module's test JVM creates a unique non-reusable PostgreSQL 18.7 Testcontainers database and password-protected Redis 8.12.2 container, supplies both datasource and Flyway settings dynamically, and verifies the actual database, server version, and Flyway history before test setup deletes rows. JPA slices explicitly retain the PostgreSQL datasource and import Flyway auto-configuration. No Compose database volumes are mounted or reused. Do not disable Testcontainers cleanup or point the tests at retained data. Run without external datasource or Testcontainers image-substitution overrides. Missing Docker is a test failure, not a skipped suite.
 
-The 13 Spring-context/database classes exercise PostgreSQL (132 of the existing tests); six mock-only or security-context classes retain their existing Failsafe classification. Kafka publishers and the transaction controller's Feign client are mocked at the outbound boundary, so these tests do not establish live Kafka or cross-service delivery. Account and transaction MockMvc tests send signed JWTs through the application filters with an ephemeral test key. The account suite still enables method security in a test-only configuration; production method-security activation remains a separate authorization-hardening task. User-controller login exercises the real authentication and refresh-token path.
+The existing Spring-context/database classes and TokenLifecycleIT exercise PostgreSQL and Redis; six mock-only or security-context classes retain their existing Failsafe classification. Kafka publishers and the transaction controller's Feign client are mocked at the outbound boundary, so these tests do not establish live Kafka or cross-service delivery. Account and transaction MockMvc tests send signed JWTs through the application filters with an ephemeral test key. The account suite now uses production method security. The signed JWT fixtures establish temporary active session markers in the isolated Redis container. User-controller login exercises the real authentication and refresh-token path.
 
 GitHub Actions runs on the project branch and pull requests, verifies the full reactor, gates test reports, builds all six application images, and uploads test/coverage reports. It does not publish images or deploy. A green local run does not establish that the GitHub-hosted run has passed. Reports may contain synthetic test data; never upload development or production secrets.
 
@@ -258,7 +258,7 @@ Retry delays: 2s, 4s
 
 Non-idempotent resource-creation operations, specifically user registration and account creation, are not automatically retried. This avoids duplicate resources if a request succeeds but its response is lost.
 
-Logout is also not automatically retried because the first request may already have revoked the refresh token even if its response was not received.
+Refresh is also not automatically retried: successful rotation consumes the old credential, and replay revokes the family. Logout is not automatically retried.
 
 ### Correlation ID
 
@@ -350,3 +350,5 @@ powershell -ExecutionPolicy Bypass `
 ```
 
 This script is useful after starting the Docker Compose environment to confirm that component readiness, Eureka service discovery, API Gateway routing, authentication, token refresh, account creation, logout, and refresh-token revocation work end-to-end.
+
+Authorization regression checks cover server-controlled registration roles, actual production method security, trusted-service credential checks, account number consistency, owner-only transaction reads and restricted Actuator access. See [Authorization boundaries](AUTHORIZATION.md).

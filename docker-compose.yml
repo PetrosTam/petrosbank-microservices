@@ -44,18 +44,16 @@ services:
   redis:
     image: ${REDIS_IMAGE:-redis:8.12.2-alpine}
     restart: unless-stopped
-    command:
-      - redis-server
-      - --appendonly
-      - "yes"
-      - --appendfsync
-      - everysec
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --appendfsync always --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis8_data:/data
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -125,6 +123,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
       - JWT_ACCESS_TOKEN_EXPIRATION_MS=${JWT_ACCESS_TOKEN_EXPIRATION_MS:-900000}
       - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_CONNECT_TIMEOUT=2s
       - SPRING_DATA_REDIS_TIMEOUT=2s
@@ -186,7 +185,9 @@ services:
       - "127.0.0.1:8082:8082"
     environment:
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
+      - PETROSBANK_INTERNAL_SECRET=${PETROSBANK_INTERNAL_SECRET:?Set PETROSBANK_INTERNAL_SECRET in .env}
       - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_CONNECT_TIMEOUT=2s
       - SPRING_DATA_REDIS_TIMEOUT=2s
@@ -248,7 +249,9 @@ services:
       - "127.0.0.1:8083:8083"
     environment:
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
+      - PETROSBANK_INTERNAL_SECRET=${PETROSBANK_INTERNAL_SECRET:?Set PETROSBANK_INTERNAL_SECRET in .env}
       - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       - SPRING_DATA_REDIS_PORT=6379
       - SPRING_DATA_REDIS_CONNECT_TIMEOUT=2s
       - SPRING_DATA_REDIS_TIMEOUT=2s

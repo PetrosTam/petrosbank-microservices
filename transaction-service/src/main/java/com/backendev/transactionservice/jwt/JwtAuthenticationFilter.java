@@ -60,7 +60,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             writeErrorResponse(response, e.getMessage());
             return;
         } catch (Exception e) {
-            log.error("Unexpected error during authentication for {}", requestPath, e);
+            log.warn("Authentication unavailable for {}", requestPath);
             writeErrorResponse(response, "Authentication error");
             return;
         }

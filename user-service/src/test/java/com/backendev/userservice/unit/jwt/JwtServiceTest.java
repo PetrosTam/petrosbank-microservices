@@ -3,10 +3,16 @@ package com.backendev.userservice.unit.jwt;
 import com.backendev.userservice.audit.AuditEventType;
 import com.backendev.userservice.exception.TokenExpiredException;
 import com.backendev.userservice.security.jwt.JwtService;
+import com.backendev.userservice.security.jwt.AccessSessionStore;
+import com.backendev.userservice.security.jwt.AccessTokenClaims;
+import io.jsonwebtoken.JwtException;
+import java.util.List;
+import java.util.UUID;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 import com.backendev.userservice.service.AuditService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,9 +41,13 @@ class JwtServiceTest {
     @Mock
     private AuditService auditService;
 
+    @Mock
+    private AccessSessionStore sessions;
+
     @InjectMocks
     private JwtService jwtService;
 
+    private static final String SID = UUID.randomUUID().toString();
     private String testSecretKey;
     private String testUsername;
     private Map<String, Object> testClaims;
@@ -60,6 +70,9 @@ class JwtServiceTest {
         testClaims = new HashMap<>();
         testClaims.put("role", "USER");
         testClaims.put("userId", 123L);
+        testClaims.put("roles", List.of("ROLE_USER"));
+        testClaims.put("sid", SID);
+        lenient().when(sessions.isActive(SID, "123")).thenReturn(true);
     }
 
     @Test
@@ -86,7 +99,7 @@ class JwtServiceTest {
         
         String token = jwtService.generateToken(testUsername, testClaims);
 
-        SecretKey key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(testSecretKey));
+        SecretKey key = AccessTokenClaims.signingKey(testSecretKey);
         Claims claims = Jwts.parser()
                 .verifyWith(key)
                 .build()
@@ -121,13 +134,10 @@ class JwtServiceTest {
     }
 
     @Test
-    void generateToken_ShouldHandleEmptyClaims_WhenNoAdditionalClaimsProvided() {
+    void generateToken_ShouldRejectMissingMandatoryClaims() {
         Map<String, Object> emptyClaims = new HashMap<>();
         
-        String token = jwtService.generateToken(testUsername, emptyClaims);
-
-        assertNotNull(token);
-        assertEquals(testUsername, jwtService.extractUsername(token));
+        assertThrows(JwtException.class, () -> jwtService.generateToken(testUsername, emptyClaims));
     }
     
     @Test
@@ -276,7 +286,7 @@ class JwtServiceTest {
 
     @Test
     void tokenLifecycle_ShouldWorkEndToEnd_WhenValidOperations() {
-        Map<String, Object> claims = new HashMap<>();
+        Map<String, Object> claims = new HashMap<>(testClaims);
         claims.put("role", "ADMIN");
         claims.put("permissions", "READ,WRITE");
 
@@ -293,7 +303,7 @@ class JwtServiceTest {
     }
 
     private String createExpiredToken() {
-        SecretKey key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(testSecretKey));
+        SecretKey key = AccessTokenClaims.signingKey(testSecretKey);
         Date pastDate = new Date(System.currentTimeMillis() - 1000); // 1 second ago
 
         return Jwts.builder()
@@ -301,7 +311,7 @@ class JwtServiceTest {
                 .subject(testUsername)
                 .issuedAt(new Date(System.currentTimeMillis() - 2000))
                 .expiration(pastDate)
-                .signWith(key)
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
@@ -323,12 +333,31 @@ class JwtServiceTest {
 
     @Test
     void generateToken_ShouldHandleLargeClaims_WhenManyClaimsProvided() {
-        Map<String, Object> largeClaims = new HashMap<>();
+        Map<String, Object> largeClaims = new HashMap<>(testClaims);
         for (int i = 0; i < 50; i++) {
             largeClaims.put("claim" + i, "value" + i);
         }
         String token = jwtService.generateToken(testUsername, largeClaims);
         assertNotNull(token);
         assertTrue(jwtService.validateToken(token));
+    }
+    @Test
+    void rejectsInactiveSession() {
+        String token = jwtService.generateToken(testUsername, testClaims);
+        when(sessions.isActive(SID, "123")).thenReturn(false);
+        assertFalse(jwtService.validateToken(token));
+    }
+
+    @Test
+    void rejectsSessionStoreFailure() {
+        String token = jwtService.generateToken(testUsername, testClaims);
+        when(sessions.isActive(SID, "123")).thenThrow(new IllegalStateException("store unavailable"));
+        assertFalse(jwtService.validateToken(token));
+    }
+
+    @Test
+    void refusesExcessiveAccessLifetime() {
+        ReflectionTestUtils.setField(jwtService, "accessTokenExpirationMs", 900_001L);
+        assertThrows(IllegalStateException.class, () -> jwtService.generateToken(testUsername, testClaims));
     }
 }

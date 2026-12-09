@@ -6,13 +6,12 @@ import com.backendev.userservice.service.AuditService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
-import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +21,7 @@ import java.util.UUID;
 public class JwtService {
 
     private final AuditService auditService;
+    private final AccessSessionStore sessions;
 
     @Value("${JWT_SECRET}")
     private String secretKey;
@@ -29,31 +29,54 @@ public class JwtService {
     @Value("${security.jwt.access-token-expiration-ms:900000}")
     private long accessTokenExpirationMs;
 
-    public JwtService(AuditService auditService) {
+    public JwtService(AuditService auditService, AccessSessionStore sessions) {
         this.auditService = auditService;
+        this.sessions = sessions;
+    }
+
+    @PostConstruct
+    void validateConfiguration() {
+        getSigningKey();
+        validateLifetime();
+    }
+
+    private void validateLifetime() {
+        if (accessTokenExpirationMs < 1000 || accessTokenExpirationMs > AccessTokenClaims.MAX_LIFETIME_MS) {
+            throw new IllegalStateException("JWT lifetime must be between 1000 and 900000 ms");
+        }
     }
 
     public String generateToken(
             String username,
             Map<String, Object> claims
     ) {
+        validateLifetime();
         Date issuedAt = new Date();
         Date expiration = new Date(
                 issuedAt.getTime() + accessTokenExpirationMs
         );
 
-        return Jwts.builder()
+        String token = Jwts.builder()
                 .claims(claims)
                 .subject(username)
+                .issuer(AccessTokenClaims.ISSUER)
+                .audience().add(AccessTokenClaims.AUDIENCE).and()
+                .claim("token_use", "access")
                 .id(UUID.randomUUID().toString())
                 .issuedAt(issuedAt)
                 .expiration(expiration)
-                .signWith(getSigningKey())
+                .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
+        getClaims(token);
+        return token;
     }
 
     public String extractUsername(String token) {
         return getClaims(token).getSubject();
+    }
+
+    public String extractUserId(String token) {
+        return AccessTokenClaims.userId(getClaims(token));
     }
 
     public String extractTokenId(String token) {
@@ -66,8 +89,8 @@ public class JwtService {
 
     public boolean validateToken(String token) {
         try {
-            getClaims(token);
-            return true;
+            Claims claims = getClaims(token);
+            return sessions.isActive(claims.get("sid", String.class), AccessTokenClaims.userId(claims));
         } catch (Exception exception) {
             return false;
         }
@@ -75,11 +98,7 @@ public class JwtService {
 
     private Claims getClaims(String token) {
         try {
-            return Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+            return AccessTokenClaims.parse(token, getSigningKey());
         } catch (ExpiredJwtException exception) {
             String email = exception.getClaims() != null
                     ? exception.getClaims().getSubject()
@@ -101,7 +120,6 @@ public class JwtService {
     }
 
     private SecretKey getSigningKey() {
-        byte[] keyBytes = Base64.getDecoder().decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
+        return AccessTokenClaims.signingKey(secretKey);
     }
 }

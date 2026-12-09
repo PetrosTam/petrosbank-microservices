@@ -12,6 +12,7 @@ These guides describe the Java 25 / Spring Boot 4.2 build configuration and reta
 | [Database migrations](DATABASE_MIGRATIONS.md) | Flyway schemas, validation and safe adoption |
 | [API reference](API_REFERENCE.md) | Routes and example workflow |
 | [Authentication](AUTHENTICATION.md) | Registration, login, refresh and logout |
+| [Authorization boundaries](AUTHORIZATION.md) | Roles, ownership, internal service credential and management endpoints |
 | [Observability](OBSERVABILITY.md) | Actuator, correlation IDs, structured errors and log search |
 | [Testing](TESTING.md) | Test baseline, health checks and smoke tests |
 | [Troubleshooting](TROUBLESHOOTING.md) | Existing diagnostic playbook |

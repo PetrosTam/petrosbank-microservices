@@ -98,4 +98,18 @@ class JwtAuthenticationFilterTest {
         verify(response).setContentType("application/json");
         verify(filterChain, never()).doFilter(request, response);
     }
+    @Test
+    void shouldFailClosedWhenSessionStoreUnavailable() throws Exception {
+        when(request.getRequestURI()).thenReturn("/api/protected");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getHeader("Authorization")).thenReturn("Bearer valid-token");
+        when(publicEndpointMatcher.isPublicEndpoint("/api/protected")).thenReturn(false);
+        when(tokenValidator.validateTokenAndCreateAuthentication("valid-token"))
+                .thenThrow(new IllegalStateException("Redis unavailable"));
+        when(response.getWriter()).thenReturn(new PrintWriter(stringWriter));
+        filter.doFilter(request, response, filterChain);
+        verify(response).setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        verify(filterChain, never()).doFilter(request, response);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
 }

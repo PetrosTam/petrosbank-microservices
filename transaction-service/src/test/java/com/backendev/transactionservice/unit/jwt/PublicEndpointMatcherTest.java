@@ -28,7 +28,10 @@ class PublicEndpointMatcherTest {
     void shouldReturnTrueForPublicPrefixPaths() {
         assertTrue(matcher.isPublicEndpoint("/api/public"));
         assertTrue(matcher.isPublicEndpoint("/api/public/users"));
-        assertTrue(matcher.isPublicEndpoint("/actuator"));
+        assertFalse(matcher.isPublicEndpoint("/actuator"));
+        assertFalse(matcher.isPublicEndpoint("/actuator/env"));
+        assertFalse(matcher.isPublicEndpoint("/actuator/health-evil"));
+        assertFalse(matcher.isPublicEndpoint("/api/publicity"));
         assertTrue(matcher.isPublicEndpoint("/actuator/health"));
         assertTrue(matcher.isPublicEndpoint("/v3/api-docs"));
         assertTrue(matcher.isPublicEndpoint("/v3/api-docs/swagger-config"));

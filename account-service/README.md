@@ -126,3 +126,4 @@ This service includes OpenAPI (Swagger) documentation for all endpoints.
 ### License
 
 This project is licensed under the MIT License.
+Internal balance updates and transfer validation require both a user JWT and the separate service credential. See [Authorization boundaries](../docs/AUTHORIZATION.md).

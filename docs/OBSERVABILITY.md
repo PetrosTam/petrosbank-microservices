@@ -38,39 +38,9 @@ Transaction service request received. correlationId=abc-123, method=GET, path=/a
 Transaction service request completed. correlationId=abc-123, method=GET, path=/api/v1/transactions/balance/9999999999, status=404, durationMs=237
 ```
 
-### Actuator Metadata
+### Management endpoints
 
-Each service exposes professional metadata through `/actuator/info`.
-
-Example:
-
-```json
-{
-  "app": {
-    "name": "Transaction Service",
-    "version": "1.0.0",
-    "description": "Service that processes deposits, withdrawals, transfers, balance checks, and transaction history"
-  },
-  "technology": {
-    "java": 17,
-    "framework": "Spring Boot",
-    "architecture": "Microservices"
-  },
-  "domain": {
-    "bounded-context": "Transaction Processing",
-    "main-responsibilities": "Deposits, withdrawals, transfers, balance lookup, transaction history, and account validation"
-  },
-  "messaging": {
-    "kafka-topic": "transaction-events"
-  },
-  "build": {
-    "artifact": "transaction-service",
-    "name": "transaction-service",
-    "version": "0.0.1-SNAPSHOT",
-    "group": "com.backendev"
-  }
-}
-```
+Only `/actuator/health` is exposed in the local stack; health details are hidden. The former `/actuator/info`, `/actuator/env`, `/actuator/metrics` and Gateway management endpoints are no longer public. See [Authorization boundaries](AUTHORIZATION.md). Authenticated monitoring and metrics exposure will be designed in the observability phase.
 
 ## Observability
 
@@ -102,46 +72,13 @@ The services are configured to reduce unnecessary Spring DEBUG logs and focus on
 
 ## Actuator Endpoints
 
-### API Gateway
-
-```text
-http://localhost:8080/actuator/health
-http://localhost:8080/actuator/info
-```
-
-### User Service
-
-```text
-http://localhost:8081/actuator/health
-http://localhost:8081/actuator/info
-```
-
-### Account Service
-
-```text
-http://localhost:8082/actuator/health
-http://localhost:8082/actuator/info
-```
-
-### Transaction Service
-
-```text
-http://localhost:8083/actuator/health
-http://localhost:8083/actuator/info
-```
-
-### Notification Service
-
-```text
-http://localhost:8084/actuator/health
-http://localhost:8084/actuator/info
-```
-
-PowerShell pretty JSON:
+Health endpoints remain available on localhost ports 8080, 8081, 8082, 8083, 8084 and 8761. For example:
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8084/actuator/info" -Method Get | ConvertTo-Json -Depth 10
+Invoke-RestMethod -Uri "http://localhost:8084/actuator/health" -Method Get
 ```
+
+Only health status is exposed, not component details or other management endpoints.
 
 ## Correlation ID Log Search
 

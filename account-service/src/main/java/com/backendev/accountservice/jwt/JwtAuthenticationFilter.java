@@ -82,7 +82,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             log.warn("JWT authentication failed for {}: {}", requestPath, e.getMessage());
             return false;
         } catch (Exception e) {
-            log.error("Unexpected error during authentication for {}", requestPath, e);
+            log.warn("Authentication unavailable for {}", requestPath);
             return false;
         }
     }
@@ -90,6 +90,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private void writeErrorResponse(HttpServletResponse response) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(CONTENT_TYPE_JSON);
+        response.setHeader("WWW-Authenticate", "Bearer");
+        response.setHeader("Cache-Control", "no-store");
         response.getWriter().write(String.format(UNAUTHORIZED_ERROR_FORMAT, "Authentication failed"));
     }
 }

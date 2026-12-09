@@ -1,0 +1,21 @@
+# Authorization boundaries
+
+Public registration accepts omitted/empty roles or `ROLE_USER` only. Other role requests are rejected (403) before a user is persisted. Existing administrators are not automatically demoted; audit their provenance before deployment. Account deletion and freezing use production method security.
+
+Account and transaction reads are scoped to the authenticated owner. Transaction reads validate the account with Account Service before consulting the transaction database; an inactive or absent account is rejected. The account `/status` GET returns owned account details, not an empty response. Transfer validation compares the supplied user ID with the authenticated identity.
+
+Balance synchronization and transfer validation require a customer access token **and** the separate `X-PetrosBank-Internal-Token` service credential. Only the Account and Transaction containers receive `PETROSBANK_INTERNAL_SECRET`. The Account Feign client adds the credential to these two operations; Gateway strips incoming copies and automatic discovery routes are disabled. Direct callers without the service credential cannot perform internal writes. The URL and request-body account numbers must match. A trusted Transaction Service may synchronize the recipient's balance after an authorized transfer.
+
+## Local configuration
+
+Generate a fresh 32-byte random Base64 value (distinct from the JWT signing key). For example, in PowerShell:
+
+```powershell
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+```
+
+Set `PETROSBANK_INTERNAL_SECRET` in the ignored local `.env`, or supply it through your secret manager. Do not commit the value or print it in logs. Compose requires the value. Direct launches without it deny internal operations; invalid nonempty values fail configuration validation. CI uses an ephemeral generated value for image builds. Never reuse the JWT signing key. Rotate both service copies together.
+
+The shared credential is a local-development service boundary, not a production workload identity or mTLS replacement. Internal network encryption, secret distribution and rotation, restricted network access, and independent production service identities remain required. Do not expose direct service ports publicly. The token protocol now requires a valid access JWT and a matching Redis active session. See [Authentication](AUTHENTICATION.md) for the versioned upgrade, replay behavior and remaining production limitations.
+
+Only `/actuator/health` is exposed; details are hidden. Metrics exposure will be designed with authenticated monitoring in the observability phase. Eureka registry authentication and Swagger access policy remain separate work.

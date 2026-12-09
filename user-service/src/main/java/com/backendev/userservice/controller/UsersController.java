@@ -90,7 +90,7 @@ public class UsersController {
                     authRequest.getEmail()
             );
 
-            return ResponseEntity.ok(authResponse);
+            return ResponseEntity.ok().header("Cache-Control", "no-store").body(authResponse);
         } catch (BadCredentialsException exception) {
             log.warn(
                     "Login failed for email={}",
@@ -116,7 +116,7 @@ public class UsersController {
         AuthResponse authResponse =
                 loginService.refreshAccessToken(refreshTokenRequest.getRefreshToken());
 
-        return ResponseEntity.ok(authResponse);
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(authResponse);
     }
 
     @PostMapping("/logout")

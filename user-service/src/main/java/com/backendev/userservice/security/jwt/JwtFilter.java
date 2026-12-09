@@ -1,6 +1,7 @@
 package com.backendev.userservice.security.jwt;
 
 import com.backendev.userservice.security.AppUserServiceDetails;
+import com.backendev.userservice.security.AppUserDetails;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -66,7 +67,6 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private String extractTokenFromRequest(HttpServletRequest request) {
         String authHeader = request.getHeader(AUTHORIZATION_HEADER);
-        log.debug("Authorization header: {}", authHeader);
 
         if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
             log.debug("No valid Authorization header found");
@@ -105,7 +105,9 @@ public class JwtFilter extends OncePerRequestFilter {
                 log.warn("User details not found for username: {}", username);
                 return;
             }
-            if (!isTokenValid(token)) {
+            if (!(userDetails instanceof AppUserDetails principal)
+                    || !String.valueOf(principal.getId()).equals(jwtService.extractUserId(token))
+                    || !isTokenValid(token)) {
                 log.warn("Token validation failed for user: {}", username);
                 return;
             }
@@ -113,7 +115,7 @@ public class JwtFilter extends OncePerRequestFilter {
             log.info("User successfully authenticated: {}", username);
 
         } catch (Exception e) {
-            log.error("Authentication failed: {}", e.getMessage(), e);
+            log.warn("Authentication failed");
         }
     }
 
@@ -121,7 +123,7 @@ public class JwtFilter extends OncePerRequestFilter {
         try {
             return jwtService.extractUsername(token);
         } catch (Exception e) {
-            log.error("Failed to extract username from JWT token: {}", e.getMessage());
+            log.debug("Invalid JWT");
             return null;
         }
     }

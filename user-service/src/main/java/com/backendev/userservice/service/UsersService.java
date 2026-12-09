@@ -18,12 +18,14 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @AllArgsConstructor
@@ -37,23 +39,23 @@ public class UsersService {
 
     private static final Logger log = LoggerFactory.getLogger(UsersService.class);
 
+    @Transactional
     public UserRegistrationResponse registerUser(UserRegistrationRequest userRegistrationRequest) {
         if(usersRepository.existsByEmail(userRegistrationRequest.getEmail())){
             log.error("User already exists for email {}", userRegistrationRequest.getEmail());
             throw new UserAlreadyExistsException("User already exists.");
         }
 
+        Set<String> requestedRoles = userRegistrationRequest.getRoles();
+        if (requestedRoles != null && !requestedRoles.isEmpty() && !requestedRoles.equals(Set.of("ROLE_USER"))) {
+            throw new AccessDeniedException("Only ROLE_USER is allowed for public registration");
+        }
+        Roles defaultRole = rolesRepository.findByName("ROLE_USER")
+                .orElseThrow(() -> new IllegalStateException("Default registration role is missing"));
         Users users = userMapper.toEntity(userRegistrationRequest);
         users.setPassword(passwordEncoder.encode(userRegistrationRequest.getPassword()));
+        users.setRoles(new HashSet<>(Set.of(defaultRole)));
         Users savedUsers = usersRepository.save(users);
-
-        Set<Roles> roles = userRegistrationRequest.getRoles().stream()
-                .map(roleName -> rolesRepository.findByName(roleName)
-                        .orElseThrow(() -> new RuntimeException("Role not found: " + roleName)))
-                .collect(Collectors.toSet());
-
-        savedUsers.setRoles(roles);
-        usersRepository.save(savedUsers);
 
         UserRegistrationResponse response = userMapper.toResponse(savedUsers);
         publishNotificationEvent(AuditEventType.REGISTRATION, "User Registered",String.valueOf(response.getId()),

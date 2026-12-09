@@ -6,6 +6,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.utility.DockerImageName;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import javax.sql.DataSource;
 import java.security.SecureRandom;
@@ -27,9 +30,14 @@ public abstract class PostgresIntegrationSupport {
             .withPassword(UUID.randomUUID().toString())
             .withReuse(false);
 
+    private static final String REDIS_PASSWORD = UUID.randomUUID().toString().replace("-", "");
+    private static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:8.12.2-alpine"))
+            .withExposedPorts(6379).withCommand("redis-server", "--requirepass", REDIS_PASSWORD).withReuse(false);
+
     static {
         // Do not use @Container with this singleton: cached Spring contexts outlive test classes.
         POSTGRES.start();
+        REDIS.start();
     }
 
     private static String newSecret() {
@@ -65,7 +73,10 @@ public abstract class PostgresIntegrationSupport {
         registry.add("security.jwt.access-token-expiration-ms", () -> 900_000L);
         registry.add("spring.kafka.bootstrap-servers", () -> "127.0.0.1:1");
         registry.add("spring.kafka.listener.auto-startup", () -> false);
-        registry.add("spring.data.redis.url", () -> "redis://127.0.0.1:1");
+        registry.add("spring.data.redis.url", () -> "redis://:" + REDIS_PASSWORD + "@" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379) + "/0");
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+        registry.add("spring.data.redis.password", () -> REDIS_PASSWORD);
         registry.add("eureka.client.enabled", () -> false);
         registry.add("spring.cloud.discovery.enabled", () -> false);
         registry.add("spring.cloud.service-registry.auto-registration.enabled", () -> false);
@@ -74,8 +85,19 @@ public abstract class PostgresIntegrationSupport {
     @Autowired
     private DataSource isolatedDataSource;
 
+    @Autowired(required = false)
+    private StringRedisTemplate isolatedRedis;
+
     @BeforeEach
     void requireIsolatedMigratedDatabase() throws SQLException {
+        if (isolatedRedis != null) {
+            var factory = isolatedRedis.getConnectionFactory();
+            assertTrue(factory instanceof org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory);
+            var lettuce = (org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory) factory;
+            assertEquals(REDIS.getHost(), lettuce.getHostName(), "Refusing an external Redis host");
+            assertEquals(REDIS.getMappedPort(6379).intValue(), lettuce.getPort(), "Refusing an external Redis port");
+            assertEquals(0, lettuce.getDatabase());
+        }
         // Inherited setup runs before the existing subclass deleteAll() fixtures.
         try (var connection = isolatedDataSource.getConnection(); var statement = connection.createStatement()) {
             assertEquals(POSTGRES.getJdbcUrl().split("\\?", 2)[0],
@@ -89,7 +111,7 @@ public abstract class PostgresIntegrationSupport {
             try (var history = statement.executeQuery(
                     "SELECT count(*) FROM public.flyway_schema_history WHERE success AND version IS NOT NULL")) {
                 assertTrue(history.next());
-                assertEquals(2, history.getInt(1), "Expected Flyway migrations");
+                assertEquals(3, history.getInt(1), "Expected Flyway migrations");
             }
             try (var roles = statement.executeQuery(
                     "SELECT count(*) FROM public.roles WHERE name IN ('ROLE_USER', 'ROLE_ADMIN')")) {

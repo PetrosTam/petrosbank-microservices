@@ -3,8 +3,7 @@ package com.backendev.userservice.service;
 import com.backendev.userservice.audit.AuditEventType;
 import com.backendev.userservice.dto.AuthRequest;
 import com.backendev.userservice.dto.AuthResponse;
-import com.backendev.userservice.entity.RefreshToken;
-import com.backendev.userservice.entity.Users;
+import com.backendev.userservice.service.RefreshTokenService.IssuedToken;
 import com.backendev.userservice.security.AppUserDetails;
 import com.backendev.userservice.security.jwt.JwtService;
 import lombok.AllArgsConstructor;
@@ -15,7 +14,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -32,12 +30,12 @@ public class LoginService {
 
     public AuthResponse login(AuthRequest authRequest) {
         AppUserDetails userDetails = authenticate(authRequest);
-        String accessToken = createJwtToken(userDetails);
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(userDetails.getUsername());
+        IssuedToken refreshToken = refreshTokenService.createRefreshToken(userDetails.getUsername());
+        String accessToken = createJwtToken(userDetails, refreshToken.sessionId());
 
         AuthResponse authResponse = buildAuthResponseFromUserDetails(
                 accessToken,
-                refreshToken.getToken(),
+                refreshToken.value(),
                 userDetails
         );
 
@@ -45,18 +43,14 @@ public class LoginService {
         return authResponse;
     }
 
-    @Transactional
     public AuthResponse refreshAccessToken(String refreshTokenValue) {
-        RefreshToken refreshToken = refreshTokenService.validateRefreshToken(refreshTokenValue);
-
-        Users user = refreshToken.getUser();
-        AppUserDetails userDetails = new AppUserDetails(user);
-
-        String newAccessToken = createJwtToken(userDetails);
+        IssuedToken refreshToken = refreshTokenService.rotateRefreshToken(refreshTokenValue);
+        AppUserDetails userDetails = refreshToken.userDetails();
+        String newAccessToken = createJwtToken(userDetails, refreshToken.sessionId());
 
         return buildAuthResponseFromUserDetails(
                 newAccessToken,
-                refreshToken.getToken(),
+                refreshToken.value(),
                 userDetails
         );
     }
@@ -78,8 +72,9 @@ public class LoginService {
         return (AppUserDetails) authentication.getPrincipal();
     }
 
-    private String createJwtToken(AppUserDetails userDetails) {
+    private String createJwtToken(AppUserDetails userDetails, String sessionId) {
         Map<String, Object> claims = buildClaims(userDetails);
+        claims.put("sid", sessionId);
         return jwtService.generateToken(userDetails.getUsername(), claims);
     }
 

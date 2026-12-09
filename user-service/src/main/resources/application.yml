@@ -9,6 +9,10 @@ spring:
   cloud:
     discovery:
       enabled: true
+  data:
+    redis:
+      connect-timeout: 2s
+      timeout: 2s
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/usersdb}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
@@ -67,10 +71,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,metrics,info
+        include: health
   endpoint:
     health:
-      show-details: when-authorized
+      show-details: never
   info:
     env:
       enabled: true

@@ -172,8 +172,9 @@ class UsersServiceIT extends PostgresIntegrationSupport {
                 .build();
 
         assertThatThrownBy(() -> usersService.registerUser(request))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Role not found");
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class)
+                .hasMessageContaining("Only ROLE_USER");
+        assertThat(userRepository.findByEmail("john@example.com")).isEmpty();
     }
 
     @Test

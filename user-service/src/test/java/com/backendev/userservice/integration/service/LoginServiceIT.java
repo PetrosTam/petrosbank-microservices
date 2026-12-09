@@ -7,7 +7,7 @@ import com.backendev.userservice.audit.AuditEventType;
 import com.backendev.userservice.dto.AuthRequest;
 import com.backendev.userservice.dto.AuthResponse;
 import com.backendev.userservice.dto.UserRegistrationRequest;
-import com.backendev.userservice.entity.RefreshToken;
+import com.backendev.userservice.service.RefreshTokenService.IssuedToken;
 import com.backendev.userservice.entity.Roles;
 import com.backendev.userservice.entity.Users;
 import com.backendev.userservice.repository.AuditLogRepository;
@@ -28,7 +28,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,9 +74,8 @@ class LoginServiceIT extends PostgresIntegrationSupport {
 
         reset(authenticationManager, refreshTokenService);
 
-        RefreshToken mockRefreshToken = new RefreshToken();
-        mockRefreshToken.setToken("mock-refresh-token");
-        mockRefreshToken.setExpiryDate(Instant.now().plusSeconds(604800));
+        IssuedToken mockRefreshToken = new IssuedToken("mock-refresh-token",
+                "6f16c9f8-57b1-4c08-8e56-3cce139a7a4d", null);
 
         when(refreshTokenService.createRefreshToken(anyString()))
                 .thenReturn(mockRefreshToken);
