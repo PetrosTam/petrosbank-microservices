@@ -1,115 +1,30 @@
 # Transaction Service
-The Transaction Service handles all monetary operations within the Banking App ecosystem, including deposits, withdrawals, transfers, and transaction history. It communicates with the Account Service to validate accounts and update balances securely.
 
-### Features
-- Deposit funds into a user account 
-- Withdraw funds securely with balance validation 
-- Transfer funds between two accounts 
-- Retrieve transaction history for a specific account 
-- Fetch current account balance via Account Service 
-- External API calls to Account Service for validation and balance updates 
-- Clean separation of transaction logic and account state management 
-- OpenAPI documentation via Swagger UI 
-- Dockerized for easy orchestration
+[Project overview](../README.md) · [Documentation index](../docs/README.md)
 
+Transaction Service owns authoritative balances, transaction history, idempotency reservations, durable monetary notification intents and balance projection intent in its PostgreSQL database. Feign uses Account Service to validate ownership and account status, not to read the authoritative balance.
 
-### Technologies Used
+Application port: `8083` (local development).
 
-- Java 25
-- Spring Boot
-- Spring Security (JWT-based)
-- Spring Data JPA
-- PostgreSQL
-- Maven
-- Docker
-- Eureka Client (Service Discovery)
+## Monetary operations and reliability
 
-### Getting Started
+- Deposits, withdrawals and transfers commit money and associated records atomically. PostgreSQL pessimistic locks and deterministic account-number ordering serialize mutations.
+- Every monetary POST requires exactly one `Idempotency-Key`. Matching replay returns the original response with 201; a conflicting request returns 409. A failed operation does not consume a completed key.
+- Transactional Outbox publication and versioned balance projection occur asynchronously; Kafka or projection failures leave durable work to retry.
+- Customer reads validate ownership and account status. The account mirror can lag; no full double-entry ledger or production settlement guarantee is claimed.
 
-### Prerequisites
+Customer namespace: `/api/v1/transactions`. See [all transaction routes](../docs/API_REFERENCE.md#transaction-routes), [Transaction consistency](../docs/TRANSACTION_CONSISTENCY.md), [Transactional outbox](../docs/TRANSACTIONAL_OUTBOX.md) and [Balance projection](../docs/BALANCE_PROJECTION.md). Direct Swagger UI: `http://localhost:8083/swagger-ui/index.html`. Flyway V1–V5 manage the transaction schema.
 
-- Java 25
-- Maven
-- A running database (PostgreSQL, MySQL, or H2 for testing)
+## Local development
 
-### Installation
+Use the root Maven reactor and the [Getting started guide](../docs/GETTING_STARTED.md). Do not clone a separate service repository or configure MySQL. Use the verified development dependencies and [configuration reference](../docs/CONFIGURATION.md). All commands below run from the repository root.
 
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/your-username/transaction-service.git
-   cd transaction-service
-
-2. **Configure application properties**
-
-    ```yaml
-    spring:
-      datasource:
-        url: jdbc:postgresql://localhost:5432/transactiondb
-        username: your-db-username
-        password: your-db-password
-        driver-class-name: org.postgresql.Driver
-      jpa:
-        hibernate:
-          ddl-auto: validate
-        properties:
-          hibernate:
-            dialect: org.hibernate.dialect.PostgreSQLDialect
-        show-sql: true
-    ```
-
-3. **Build the project**
-    ```bash
-    ./mvnw clean install
-    ```
-
-4. **Run the application**
-    ```bash 
-    ./mvnw spring-boot:run
-    ```
-
-### Docker setup
-**Build and run the service**
-```bash 
-  docker-compose up --build transaction-service
+```powershell
+mvn -pl transaction-service -am clean test
 ```
-- Exposes port 8083 
-- Registers with Eureka at startup 
-- Required environment variables:
-  - JWT_SECRET 
-  - EUREKA_SERVER_URL 
-  - ACCOUNT_SERVICE_URL 
-  - DB_URL, DB_USERNAME, DB_PASSWORD
 
-### API Endpoints
+This runs the standard Maven suite for the selected module and required reactor dependencies; it is not the full integration/runtime suite. See [Testing](../docs/TESTING.md) for the complete reactor and Docker requirements.
 
-| Method | Endpoint                                       | Description                          |
-|--------|------------------------------------------------|--------------------------------------|
-| POST   | `/api/v1/transactions/deposit`                  | Deposit money into an account        |
-| POST   | `/api/v1/transactions/withdraw`                | Withdraw money from an account       |
-| POST   | `/api/v1/transactions/transfer`                | Transfer money between accounts      |
-| GET    | `/api/v1/transactions/account/{accountNumber}` | Fetch transactions for an account    |
-| GET    | `/api/v1/transactions/balance/{accountNumber}` | Fetch current balance of an account  |
+## License
 
-
-> JWT must be included in the `Authorization` header as `Bearer <token>` for all endpoints.
-
-### API Documentation
-
-This service includes OpenAPI (Swagger) documentation for all endpoints.
-
-- Swagger UI: [http://localhost:8083/swagger-ui/index.html](http://localhost:8083/swagger-ui/index.html)
-- OpenAPI spec: [http://localhost:8083/v3/api-docs](http://localhost:8083/v3/api-docs)
-
-> Swagger UI is auto-configured via Springdoc and available when the service is running locally or via Docker.
-
-
-### Future Improvements
-- Add pagination and filtering for transaction history
-- Centralized audit logging integration
-- API gateway implementation
-
-### License
-
-This project is licensed under the MIT License.
-All monetary POST endpoints require one `Idempotency-Key` header. See [API reference](../docs/API_REFERENCE.md) and [Transaction consistency](../docs/TRANSACTION_CONSISTENCY.md) for retry semantics and compatibility constraints.
+See the repository [LICENSE](../LICENSE). The current notice is proprietary, subject to applicable law, third-party terms and previously granted license rights.

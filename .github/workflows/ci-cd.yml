@@ -24,6 +24,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate documentation and runtime verification tooling
+        run: |
+          python3 -B -m unittest discover -s scripts -p 'test_check_documentation.py'
+          python3 -B -m unittest discover -s scripts -p 'test_check_runtime_results.py'
+          python3 -B scripts/check_documentation.py --render-mermaid
+
       - name: Set up Java 25
         uses: actions/setup-java@v6
         with:

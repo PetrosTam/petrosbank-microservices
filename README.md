@@ -1,58 +1,79 @@
 # PetrosBank Microservices
 
-PetrosBank is a Java and Spring Boot banking backend portfolio project that explores microservice boundaries, authentication, account management, transaction processing, event-driven communication, and operational diagnostics.
+[![PetrosBank CI](https://github.com/PetrosTam/petrosbank-microservices/actions/workflows/ci-cd.yml/badge.svg?branch=petros-enterprise-upgrade&event=push)](https://github.com/PetrosTam/petrosbank-microservices/actions/workflows/ci-cd.yml)
 
-It is a development and learning project, not a production banking system. The repository is undergoing a staged modernization; implemented features and planned changes are distinguished throughout the documentation.
+PetrosBank is a Java and Spring Boot banking backend portfolio project exploring microservice boundaries, authentication, account management, atomic monetary operations, reliable messaging and operational diagnostics. The original modernization roadmap is complete as of Commit 74. This is a local development and learning system, **not a production banking or accounting platform**.
 
 ## Architecture
 
-![PetrosBank system architecture](docs/assets/banking-app-architecture.png)
+The API Gateway routes customer requests through Eureka service discovery. Four business services own separate PostgreSQL databases. Redis provides authenticated session state; Kafka carries application events. Transaction Service owns the authoritative monetary balances; Account Service maintains a versioned, eventually consistent mirror. An atomic transactional outbox and a durable notification inbox support recovery without claiming exactly-once external delivery.
 
-The API Gateway routes requests to independently developed services. Eureka provides service discovery, PostgreSQL stores service-owned data, and Kafka transports application events. Redis stores active authentication sessions and supports cross-service access-token revocation.
-
-| Component | Port | Responsibility |
+| Component | Local application port | Responsibility |
 |---|---:|---|
-| API Gateway | 8080 | Central HTTP entry point and routing |
-| User Service | 8081 | Registration, authentication, profiles and refresh tokens |
-| Account Service | 8082 | Accounts, limits, statuses and balances |
-| Transaction Service | 8083 | Deposits, withdrawals, transfers and history |
-| Notification Service | 8084 | Kafka event consumption and notifications |
-| Eureka Server | 8761 | Service registration and discovery |
+| [API Gateway](api-gateway/README.md) | 8080 | HTTP routing and correlation IDs |
+| [User Service](user-service/README.md) | 8081 | Registration, authentication and profiles |
+| [Account Service](account-service/README.md) | 8082 | Accounts, ownership, status and projected balances |
+| [Transaction Service](transaction-service/README.md) | 8083 | Deposits, withdrawals, transfers and authoritative balances |
+| [Notification Service](notification-service/README.md) | 8084 | Kafka receipt, durable inbox and SMTP retries |
+| [Eureka Server](eureka-server/README.md) | 8761 | Registration and discovery |
 
-See the [architecture guide](docs/ARCHITECTURE.md) for additional details.
+```mermaid
+flowchart LR
+    C[API client] --> G[API Gateway]
+    G --> U[User Service]
+    G --> A[Account Service]
+    G --> T[Transaction Service]
+    U --> UD[(User DB)]
+    A --> AD[(Account DB)]
+    T --> TD[(Transaction DB)]
+    U --> R[(Redis sessions)]
+    A --> R
+    T --> R
+    T -->|Feign validation and versioned projection| A
+    U -->|Direct events| K[Kafka KRaft]
+    A -->|Direct events| K
+    T -->|Outbox relay| K
+    K --> N[Notification Service]
+    N --> ND[(Notification DB)]
+    N -->|Inbox worker| S[SMTP]
+    G -. discovery .-> E[Eureka]
+    T -. discovery .-> E
+```
+
+Solid arrows show representative request, persistence and delivery paths; dotted arrows show service discovery (all five Eureka clients register). The outbox and projection intents live in Transaction DB; the notification inbox lives in Notification DB. Monitoring and deployment details, including the historical topology, are in [Architecture](docs/ARCHITECTURE.md).
 
 ## Key capabilities
 
-- JWT access tokens, refresh tokens, and role-based endpoint protection.
-- Database-per-service architecture with REST communication and Kafka events.
-- Account lifecycle operations and transaction processing.
-- Correlation IDs, structured error responses, request duration logs, and Actuator endpoints.
-- Docker Compose development environment and PowerShell diagnostic scripts.
+- JWT access tokens, rotating hashed refresh tokens, Redis-backed revocation and ownership checks.
+- Atomic monetary mutations, PostgreSQL pessimistic locking, deterministic lock order and HTTP idempotency.
+- Transactional outbox, deduplicated notification inbox, Kafka retry/DLT handling and version-fenced balance projections.
+- Correlation IDs, private management listeners, Prometheus metrics/alerts, Grafana dashboards and connected OpenTelemetry/Jaeger traces.
+- Local Compose, native Kubernetes and Helm deployments, including verified pod recovery and persistent storage reuse.
 
 ## Technology stack
 
 | Area | Technologies |
 |---|---|
-| Backend | Java 25 LTS, Spring Boot 4.2.0, Spring Security, Spring Cloud 2026.0.0, Maven |
-| Persistence | PostgreSQL 18.7, Spring Data JPA, Hibernate, Flyway |
+| Backend | Java 25, Spring Boot 4.2.0, Spring Cloud 2026.0.0, Spring Security, Maven 3.10.2 |
+| Persistence | PostgreSQL 18.7, Redis 8.12.2-alpine, Spring Data JPA, Hibernate, Flyway |
 | Messaging | Apache Kafka 4.4.0 (KRaft), Spring Kafka |
-| Infrastructure | Docker Compose, Eureka, Spring Cloud Gateway, Redis 8.12 |
-| Testing | JUnit, Mockito, Spring Boot Test, H2, JaCoCo |
-| Diagnostics | Spring Boot Actuator, correlation IDs, application logs |
+| Service communication | Spring Cloud Gateway, Eureka, OpenFeign, REST |
+| Deployment | Docker Compose, kind 0.33.0, Kubernetes 1.37.0, Helm 4.3.2 (chart 0.2.0) |
+| Observability | Actuator, Micrometer, Prometheus 3.13.6, Grafana 13.4.0, OpenTelemetry agent 2.33.1, Jaeger 2.23.0 |
+| Verification | JUnit, Mockito, H2 test fixtures, PostgreSQL/Redis Testcontainers, JaCoCo, Python, PowerShell, GitHub Actions |
 
-The Maven reactor targets Java 25 and uses a shared Spring Boot parent and Spring Cloud BOM. Integration testing is automated through Maven Failsafe and Testcontainers; full production validation remains outstanding.
+Versions describe the verified development baseline; they are not a claim that every dependency is the latest security-patched release.
 
 ## Getting started
 
-For local development, install Git, Docker with Compose, and JDK 25 with Maven (3.10.2 recommended) to build the service JARs.
+Install Git, Docker with Compose, JDK 25 and Maven (3.10.2 recommended). Use PowerShell 7 and Python 3 for the documented verification commands. Clone the project branch; run all commands from the repository root.
 
 ```powershell
-git clone https://github.com/PetrosTam/petrosbank-microservices.git
+git clone --branch petros-enterprise-upgrade https://github.com/PetrosTam/petrosbank-microservices.git
 Set-Location petrosbank-microservices
-Copy-Item .env.example .env
 ```
 
-Set a new local JWT secret and a separate `PETROSBANK_INTERNAL_SECRET` in `.env` (see [Authorization boundaries](docs/AUTHORIZATION.md)), and review the database and mail settings before starting the services. Never commit `.env`.
+Follow [Getting started](docs/GETTING_STARTED.md) to create `.env` safely. Set independent `JWT_SECRET`, `PETROSBANK_INTERNAL_SECRET` and `REDIS_PASSWORD`, plus nonempty `DB_USER` and `DB_PASS`. For local synthetic tests set SMTP to `127.0.0.1:1`. See [Configuration](docs/CONFIGURATION.md) for precise formats. Never commit credentials or reuse legacy volumes.
 
 ```powershell
 mvn clean package "-DskipTests"
@@ -61,51 +82,65 @@ docker compose up -d --build --wait --wait-timeout 300
 docker compose ps
 ```
 
-Gateway: `http://localhost:8080`
+Gateway: `http://localhost:8080`. Eureka: `http://localhost:8761`. These are loopback development interfaces. Start with the [API reference](docs/API_REFERENCE.md) and [authentication flow](docs/AUTHENTICATION.md). For a clean base Compose stack with synthetic data, see the [API smoke script](docs/TESTING.md#api-smoke-test-script).
 
-Eureka: `http://localhost:8761`
+## Deployment options
 
-For complete setup instructions and data-preservation cautions, see [Getting started](docs/GETTING_STARTED.md) and [Configuration](docs/CONFIGURATION.md).
+- Base Docker Compose: 12 containers. Optional monitoring/tracing overlays add Prometheus, Grafana and Jaeger.
+- Native Kubernetes: 12 single-replica workloads, six PVCs, isolated kind cluster.
+- Helm: chart 0.2.0 with 31 default namespaced resources or 45 with observability, 15 Ready workloads and eight PVCs in the verified full profile.
 
-## Testing and project status
+See the [local Kubernetes tutorial](docs/LOCAL_KUBERNETES_TUTORIAL.md), [Helm chart guide](helm/petrosbank/README.md), [Kubernetes and Helm](docs/KUBERNETES.md) and [Observability](docs/OBSERVABILITY.md) for setup and limitations. The base Compose project is `petrosbank-v2`; legacy databases and Kafka data are not migrated automatically.
 
-Run the standard Maven test suite with JDK 25:
+## Testing and verified results
 
-```powershell
-mvn clean test
-```
+Recorded results for Commit 74 (`da3305282339eed1a0506a11b89ad5019e6b3b5c`), verified on December 10, 2026:
 
-Commit 73 passed 627 Maven tests (346 standard and 281 integration), 170 local Compose runtime checks, 23 Python trace verifier tests and 16 Prometheus alert assertions; GitHub Actions also passed. 74A additionally passed 51 native Kubernetes runtime checks and 12 foundation Python tests (221 runtime and 35 Python tests total). The [Kubernetes foundation](docs/KUBERNETES.md) and new Helm chart are additional local deployment options; 74B passed 70 additional Helm runtime checks and 12 Helm Python tests (291 runtime and 47 Python tests total). The optional Kubernetes observability/resilience profile (74C) is implemented pending full local verification. The optional monitoring and distributed tracing stacks are documented in [Observability](docs/OBSERVABILITY.md). The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
+| Verification layer | Passed |
+|---|---:|
+| Maven standard tests | 346/346 |
+| Maven integration tests | 281/281 |
+| Compose runtime assertions | 170/170 |
+| Native Kubernetes runtime assertions | 51/51 |
+| Helm runtime assertions | 70/70 |
+| Kubernetes resilience assertions | 90/90 |
+| Python tests | 60/60 |
+| Prometheus alert fixture assertions | 16/16 |
+
+The local run passed 627 Maven tests and 381 runtime assertions. [GitHub Actions run #6](https://github.com/PetrosTam/petrosbank-microservices/actions/runs/48448968746) separately passed the hosted build, test and configuration gates; it did not deploy a full Kubernetes cluster. These are historical results, not a guarantee of success for later revisions. The full runtime orchestrator was an external development artifact at Commit 74. The documentation modernization now includes a [repository-native full-stack runner](scripts/verify-full-stack.ps1) derived from that suite. Its first independent live run is a separate verification gate.
 
 ```powershell
 mvn -B -ntp clean verify "-DskipITs=false"
 python scripts/check-test-reports.py
+python -B -m unittest discover -s scripts -p 'test_check_*.py'
 ```
 
-Docker must be running for full verification. See the [testing guide](docs/TESTING.md) for historical results, current test targets, and limitations; new changes require actual execution.
+Docker must be running for full Maven verification. For the complete disposable Windows AMD64 runtime suite, first read [full-stack verification](docs/TESTING.md#repository-native-full-stack-verification). The [documentation gate](scripts/check_documentation.py) is independently runnable without Docker in structural mode.
 
 ## Documentation
 
 | Guide | Purpose |
 |---|---|
-| [Documentation index](docs/README.md) | Navigation and current project status |
-| [Architecture](docs/ARCHITECTURE.md) | Service boundaries and technology stack |
-| [Getting started](docs/GETTING_STARTED.md) | Local setup and lifecycle commands |
-| [Configuration](docs/CONFIGURATION.md) | Environment variables and credentials |
-| [Database migrations](docs/DATABASE_MIGRATIONS.md) | Versioned schemas and safe database adoption |
-| [API reference](docs/API_REFERENCE.md) | Gateway routes and example requests |
-| [Authentication](docs/AUTHENTICATION.md) | JWT and refresh-token lifecycle |
-| [Observability](docs/OBSERVABILITY.md) | Actuator, tracing, error responses and logs |
-| [Testing](docs/TESTING.md) | Test baseline, readiness and smoke scripts |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | Diagnostic workflows |
-| [Roadmap](docs/ROADMAP.md) | Implemented improvements and planned work |
+| [Documentation index](docs/README.md) | All guides and service READMEs |
+| [Getting started](docs/GETTING_STARTED.md) | Setup and safe lifecycle |
+| [Configuration](docs/CONFIGURATION.md) | Environment and credentials |
+| [Architecture](docs/ARCHITECTURE.md) | Responsibilities and data ownership |
+| [API reference](docs/API_REFERENCE.md) | Routes, authorization and request contracts |
+| [Authentication](docs/AUTHENTICATION.md) and [Authorization](docs/AUTHORIZATION.md) | Security boundaries |
+| [Transaction consistency](docs/TRANSACTION_CONSISTENCY.md) | Atomicity, locking and idempotency |
+| [Transactional outbox](docs/TRANSACTIONAL_OUTBOX.md), [Notification inbox](docs/NOTIFICATION_INBOX.md) and [Balance projection](docs/BALANCE_PROJECTION.md) | Delivery and recovery semantics |
+| [Database migrations](docs/DATABASE_MIGRATIONS.md) | Versioned schemas and adoption |
+| [Testing](docs/TESTING.md), [Troubleshooting](docs/TROUBLESHOOTING.md) | Verification and diagnostics |
+| [Observability](docs/OBSERVABILITY.md), [Kubernetes](docs/KUBERNETES.md) | Monitoring, tracing and orchestration |
+| [Roadmap](docs/ROADMAP.md) and [Changelog](CHANGELOG.md) | Completed milestones and revision history |
+| [Architecture decisions](docs/adr/README.md) | Trade-offs and design rationale |
+| [Resilience](docs/RESILIENCE.md) | Verified failure scenarios and recovery boundaries |
+| [Security policy](SECURITY.md) | Responsible reporting and development-only security scope |
 
-The local Compose project is `petrosbank-v2`, with fresh versioned data volumes. Existing legacy databases and Kafka data are not migrated automatically. See [Getting started](docs/GETTING_STARTED.md) before starting the upgraded stack.
+## Known limitations
 
-## Helm deployment (local development)
-
-The `helm/petrosbank` chart packages the native Kubernetes foundation with schema-validated values and staged installation. It uses an external runtime Secret, fixed internal service names, local persistent claims and optional image/resource overrides. See [Kubernetes and Helm deployment](docs/KUBERNETES.md#helm-packaging-74b). Native manifests and Docker Compose remain supported local deployment paths. 74B passed local install, upgrade, rollback and uninstall verification. The optional [74C observability profile](docs/KUBERNETES.md#observability-and-resilience-74c) adds Kubernetes monitoring and tracing; full runtime verification must pass before Commit 74 is published.
+Single-node/single-replica deployments, no full double-entry ledger, no multi-node failover or disaster recovery certification, no production network isolation/mTLS or managed secret system, no durable Jaeger storage or external Alertmanager, no real SMTP delivery verification and no extensive load/stress testing. The Gateway has runtime routing checks but no dedicated Java test suite. See the relevant guides before changing configuration.
 
 ## License
 
-Copyright (c) 2026 Petros Tamboutsiaris. See [LICENSE](LICENSE) for the proprietary software notice, including exceptions for applicable law, third-party materials, and previously granted license rights. Earlier versions distributed under MIT retain their previously granted license rights.
+Copyright (c) 2026 Petros Tamboutsiaris. See [LICENSE](LICENSE) for the proprietary software notice, including exceptions for applicable law, third-party materials and previously granted license rights. Earlier versions distributed under MIT retain their previously granted license rights.

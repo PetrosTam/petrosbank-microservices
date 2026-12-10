@@ -2,55 +2,37 @@
 
 [Documentation index](README.md)
 
-This roadmap records existing capabilities and planned work. Planned features are not represented as implemented or verified.
+## Completed modernization roadmap
 
-## Modernization priorities
+The original eleven milestones (development baseline plus Phases 1–10) were completed and published by December 10, 2026. The final implementation baseline is Commit 74 (`da3305282339eed1a0506a11b89ad5019e6b3b5c`). The local runtime results and [GitHub Actions run #6](https://github.com/PetrosTam/petrosbank-microservices/actions/runs/48448968746) are recorded in [Testing](TESTING.md).
 
-1. Consolidate documentation and licensing without changing runtime behavior.
-2. Consolidate the Maven build and migrate to Java 25 / Spring Boot 4.2 / Spring Cloud 2026.0; verify compilation, standard tests and runtime compatibility.
-3. Modernize Docker infrastructure, PostgreSQL, Kafka (KRaft) and Redis; preserve existing data using an explicit migration strategy when needed.
-4. Adopt versioned Flyway schema and reference-data migrations.
-5. Repair integration fixtures, expand isolated infrastructure tests, and fix CI coverage and branch triggers.
-6. Harden authentication, authorization, token revocation and secret handling.
-7. Improve transaction consistency, concurrency and HTTP request idempotency.
-8. Reliable messaging and transactional outbox, consumer inbox and durable balance projection.
-9. Expand observability and operational verification.
-10. Kubernetes and Helm deployment support.
+| Phase | Commit | Completed milestone |
+|---|---:|---|
+| 0 | — | Development environment and reference baseline |
+| 1 | 65 | Consolidated documentation and proprietary license notice |
+| 2 | 66 | Java 25, Maven reactor, Spring Boot and Spring Cloud modernization |
+| 3 | 67 | PostgreSQL, Kafka KRaft, Redis and Docker infrastructure |
+| 4 | 68 | Flyway versioned migrations |
+| 5 | 69 | CI/CD and isolated PostgreSQL integration tests |
+| 6 | 70 | Authentication, authorization and Redis-backed session revocation |
+| 7 | 71 | Atomic money mutations, concurrency and idempotency |
+| 8 | 72 | Transactional outbox, notification inbox and durable balance projection |
+| 9 | 73 | Metrics, dashboards, alert rules and distributed tracing |
+| 10 | 74 | Native Kubernetes, Helm, observability and resilience verification |
 
-Exact dependency versions and migration choices must be verified when implementing each phase. Redis-backed active-session revocation was verified in the prior security modernization. Commit 73 completed the local Compose observability milestone. Phase 10 native Kubernetes foundation (74A) passed local deployment verification; Helm packaging (74B) passed local deployment, upgrade, rollback and uninstall verification. The optional Kubernetes observability and resilience profile (74C) is implemented pending full runtime verification.
+Phase 10 included native foundation (74A), Helm release lifecycle (74B), Kubernetes observability/resilience (74C), and non-root agent image permission hardening (74C.1). The final run passed 627 Maven tests, 381 runtime assertions, 60 Python tests and 16 Prometheus alert fixture assertions. CI passed independently; it did not run the full live Kubernetes suite.
 
-## Previously documented improvements
+## Documentation maintenance
 
-This project was extended and improved with the following backend engineering upgrades:
-
-- Added API Gateway with Eureka-based routing
-- Added refresh token authentication flow
-- Added logout by refresh token revocation
-- Fixed transaction history to include both incoming and outgoing transactions
-- Improved account limit error handling with proper `409 CONFLICT`
-- Added correlation ID propagation through API Gateway and services
-- Added correlation ID to structured error responses
-- Added timestamp, request path, and correlation ID to error responses
-- Added request completion logging with HTTP status and duration
-- Added clean production-style logging levels
-- Added custom log patterns with service name and correlation ID
-- Added Actuator health/info metadata for all services
-- Added notification service actuator support
-- Disabled mail health check for local development dummy SMTP credentials
-- Added build metadata to notification service
+The subsequent documentation modernization synchronizes the guides with the verified Commit 74 baseline. Current [architecture diagrams](ARCHITECTURE.md), [decision records](adr/README.md) and the [local deployment tutorial](LOCAL_KUBERNETES_TUTORIAL.md) extend the documentation without changing the banking implementation. Repository-native full runtime verification remains separate work until independently verified.
 
 ## Additional future improvements
 
-Possible future improvements:
+- Multi-node/multi-replica availability, PostgreSQL replication/backup/restore and multi-broker Kafka.
+- Full accounting ledger, account lifecycle reconciliation, capacity and retention policies.
+- Production network isolation, TLS/service identity, managed secret rotation and security review.
+- Dedicated Gateway Java tests, higher coverage and extensive load/stress testing.
+- Centralized logging, durable trace storage and external alert delivery.
+- Password reset, email verification, and real SMTP delivery verification.
 
-- Centralized logging with ELK or OpenSearch
-- Durable trace storage and external alert delivery
-- More complete API documentation collection
-- Integration tests for gateway-based flows
-- Password reset flow
-- Email verification flow
-- CI/CD pipeline hardening
-- Multi-node Kubernetes availability, network isolation and production secret management
-- Centralized configuration with Spring Cloud Config
-
-Phase 10 progress: 74A native Kubernetes foundation passed local verification (627 Maven, 170 Compose + 51 Kubernetes runtime, 35 Python and 16 Prometheus alert assertions). 74B passed 291 runtime and 47 Python checks in total. 74C implements optional Kubernetes observability and resilience verification; full local verification and publication remain pending.
+These are possible future improvements, not completed features or prerequisites for the already completed development roadmap.

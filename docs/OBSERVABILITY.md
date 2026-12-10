@@ -4,7 +4,7 @@
 
 Examples are illustrative baseline documentation, not evidence of a new smoke-test run.
 
-### Correlation ID Tracing
+## Correlation ID tracing
 
 The system supports request tracing with:
 
@@ -27,7 +27,7 @@ Example log:
 Gateway request completed. correlationId=petros-test-id, method=GET, path=/api/v1/users/accessAll, status=200, durationMs=23
 ```
 
-### Request Duration Logging
+## Request duration logging
 
 Each main service logs when a request starts and when it completes.
 
@@ -38,11 +38,11 @@ Transaction service request received. correlationId=abc-123, method=GET, path=/a
 Transaction service request completed. correlationId=abc-123, method=GET, path=/api/v1/transactions/balance/9999999999, status=404, durationMs=237
 ```
 
-### Management endpoints
+## Management endpoints
 
 The default local stack exposes only `/actuator/health`; health details are hidden. The opt-in overlay moves health and `/actuator/prometheus` to port 9091 inside each application container without publishing that port. `/actuator/info`, `/actuator/env`, `/actuator/metrics`, and other management endpoints remain unavailable. See [Authorization boundaries](AUTHORIZATION.md).
 
-### Metrics instrumentation (73A)
+## Metrics instrumentation (73A)
 
 All six services use the Boot-managed Micrometer Prometheus registry. Standard meters include JVM, process and HTTP observations where available. Application names are common tags. The two delivery services also expose these durable gauges:
 
@@ -62,9 +62,9 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml exec -T
 
 The management listener is reachable to peers on the local Compose network, not published to the host or routed via Gateway. Do not use this configuration on an untrusted network. No production authentication or TLS is introduced in 73A. For this opt-in stack use `docker compose ps` or `docker compose exec` for health checks; the existing host-port health and API smoke scripts are for the default stack. The metrics-only overlay remains available independently of the monitoring stack.
 
-### Monitoring stack (73B)
+## Monitoring stack (73B)
 
-After building the six application JARs (`mvnw clean verify` from the root using the existing wrapper), set a unique strong `GRAFANA_ADMIN_PASSWORD` in the ignored `.env` file or process environment. Never commit credentials. Start the optional fourteen-container stack:
+After building the six application JARs (`mvn -B -ntp clean verify -DskipITs=false` from the root with Docker running, or the equivalent module-wrapper command in [Testing](TESTING.md)), set a unique strong `GRAFANA_ADMIN_PASSWORD` in the ignored `.env` file or process environment. Never commit credentials. Start the optional fourteen-container stack:
 
 ```powershell
 docker compose -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml up -d --build --wait
@@ -86,7 +86,7 @@ python scripts/check-monitoring-dashboards.py
 
 To stop this stack use the same three Compose files with `stop`. Do not remove volumes unless intentional. The base stack and metrics-only overlay do not require Grafana credentials or start the monitoring containers.
 
-## Observability
+## Operational examples
 
 ### Correlation ID
 
@@ -311,7 +311,7 @@ The fourth, opt-in `docker-compose.tracing.yml` overlay attaches the OpenTelemet
 
 ### Start the local stack
 
-From the repository root, after building the application jars (`bash user-service/mvnw -B -ntp clean verify -DskipITs=false` on Linux, `.\user-service\mvnw.cmd` on Windows), resolve the agent **after** Maven clean. Use Maven's strict repository checksum option; the JAR is not committed to Git. The agent checker validates the archive and entry point and prints its SHA-256 for audit. This is version pinning, not independent publisher signature or digest pinning. Jaeger is version-pinned as well.
+From the repository root, after building the application jars (`bash user-service/mvnw -B -ntp clean verify -DskipITs=false` on Linux, `.\user-service\mvnw.cmd -B -ntp clean verify "-DskipITs=false"` on Windows), resolve the agent **after** Maven clean. Use Maven's strict repository checksum option; the JAR is not committed to Git. The agent checker validates the archive and entry point and prints its SHA-256 for audit. This is version pinning, not independent publisher signature or digest pinning. Jaeger is version-pinned as well.
 
 ```bash
 bash user-service/mvnw -N -B -ntp -C org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:2.33.1:jar -DoutputDirectory="$PWD/target/tracing"
@@ -338,4 +338,4 @@ Run `python -B -m unittest discover -s scripts -p 'test_check_traces.py'` for of
 
 ## Kubernetes deployment
 
-The optional Helm observability profile reuses the Compose alert rules, dashboards and tracing settings with Kubernetes-local service DNS, separate monitoring claims and a locally imported versioned agent image. See [Kubernetes observability and resilience](KUBERNETES.md#observability-and-resilience-74c) for installation, recovery tests and security limitations. Compose remains independently supported. Kubernetes runtime verification is required before claiming the profile works.
+The optional Helm observability profile reuses the Compose alert rules, dashboards and tracing settings with Kubernetes-local service DNS, separate monitoring claims and a locally imported versioned agent image. See [Kubernetes observability and resilience](KUBERNETES.md#observability-and-resilience-74c) for installation, recovery tests and security limitations. Compose remains independently supported. The 74C.1 local run verified all six application scrape targets, live alert activation/clearance, actual monitoring pod replacement with retained data, connected HTTP/Kafka traces and Jaeger recovery. Jaeger remains in-memory. See [Testing](TESTING.md); this is a recorded development result, not production certification.

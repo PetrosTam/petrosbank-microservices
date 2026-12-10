@@ -1,121 +1,30 @@
-# Users Service
-Handles user registration, authentication, and profile management for the Banking App ecosystem. Built with Spring Boot and designed for secure, scalable integration within a microservices architecture.
+# User Service
 
+[Project overview](../README.md) · [Documentation index](../docs/README.md)
 
-### Features
-- User registration with validation
-- Secure login with JWT issuance
-- Role-based access control
-- Profile retrieval and updates
-- Audit logging for key actions
+User Service owns user profiles, roles, password hashes and refresh token families in its PostgreSQL database. It issues HS256 access JWTs and rotates opaque refresh credentials; only refresh-token digests are persisted. Redis holds password-protected active session markers checked by the three resource services.
 
-### Technologies Used
+Application port: `8081` (local development).
 
-- Java 25
-- Spring Boot
-- Spring Security (JWT-based)
-- Spring Data JPA
-- PostgreSQL
-- Maven
-- Docker
-- Eureka Client (Service Discovery)
+## Security and API
 
-### Getting Started
+- Registration allows only the normal user role; the server controls privileged role assignment.
+- Login replaces the previous active login. Refresh rotates both credentials and detects replay; logout invalidates the family and access session. Access lifetime is limited to 15 minutes; the family lifetime is seven days from login.
+- Profile reads and updates are owner-scoped, including for administrators; the demonstration admin endpoint requires ADMIN.
+- Direct notification events are not protected by a transactional outbox.
 
-### Prerequisites
+Customer namespace: `/api/v1/users`. See [all user routes](../docs/API_REFERENCE.md#user-routes), [Authentication](../docs/AUTHENTICATION.md) and [Authorization](../docs/AUTHORIZATION.md). Swagger UI is available on the direct local application listener at `http://localhost:8081/swagger-ui/index.html`. Flyway V1–V3 manage the user schema; the V3 migration invalidates old token sessions.
 
-- Java 25
-- Maven 
-- A running database (PostgreSQL, MySQL, or H2 for testing)
+## Local development
 
-### Installation
+Use the root Maven reactor and the [Getting started guide](../docs/GETTING_STARTED.md). Do not clone a separate service repository or configure MySQL. Use the verified development dependencies and [configuration reference](../docs/CONFIGURATION.md). All commands below run from the repository root.
 
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/your-username/user-service.git
-   cd user-service
-
-2. **Configure application properties**
-
-    ```yaml
-    spring:
-      datasource:
-        url: jdbc:postgresql://localhost:5432/usersdb
-        username: your-db-username
-        password: your-db-password
-        driver-class-name: org.postgresql.Driver
-      jpa:
-        hibernate:
-          ddl-auto: validate
-        properties:
-          hibernate:
-            dialect: org.hibernate.dialect.PostgreSQLDialect
-        show-sql: true
-    ```
-
-3. **Build the project**
-    ```bash
-    ./mvnw clean install
-    ```
-
-4. **Run the application**
-    ```bash 
-    ./mvnw spring-boot:run
-    ```
-
-### Docker setup
-**Build and run the service**
-```bash 
-  docker-compose up --build user-service
+```powershell
+mvn -pl user-service -am clean test
 ```
-- Exposes port 8081
-- Registers with Eureka at startup
-- Required environment variables:
-    - JWT_SECRET
-    - EUREKA_SERVER_URL
-    - DB_URL, DB_USERNAME, DB_PASSWORD
 
-### API Endpoints
+This runs the standard Maven suite for the selected module and required reactor dependencies; it is not the full integration/runtime suite. See [Testing](../docs/TESTING.md) for the complete reactor and Docker requirements.
 
-| Method | Endpoint                 | Description                   |
-|--------|--------------------------|-------------------------------|
-| POST   | `/api/v1/users/register` | Register new user             |
-| POST   | `/api/v1/users/login`    | Authenticate user & get token |
-| GET    | `/api/v1/users/{id}`     | Get current user profile      |
-| PUT    | `/api/v1/users/{id}`     | Update current user profile   |
+## License
 
-> JWT must be included in the `Authorization` header as `Bearer <token>` for protected endpoints.
-
-### API Documentation
-
-This service includes OpenAPI (Swagger) documentation for all endpoints.
-
-- Swagger UI: [http://localhost:8081/swagger-ui/index.html](http://localhost:8081/swagger-ui/index.html)
-- OpenAPI spec: [http://localhost:8081/v3/api-docs](http://localhost:8081/v3/api-docs)
-
-> Swagger UI is auto-configured via Springdoc and available when the service is running locally or via Docker.
-
-
-### Security
-This service uses Spring Security with:
-- BCrypt password hashing
-- JWT token authentication (stateless)
-- Role-based access control (ROLE_USER, ROLE_ADMIN, etc.)
-- Global exception handling for authentication/authorization errors
-
-### Example JWT Authentication Flow
-- User logs in and receives JWT token
-- All subsequent requests include Authorization: Bearer <token>
-- Token is verified by a JwtAuthenticationFilter
-
-### Future Improvements
-- Email verification on registration
-- Password reset functionality
-- OAuth2 support (Google, Facebook, etc.)
-- Rate limiting
-- API gateway implementation
-
-### License
-
-This project is licensed under the MIT License.
+See the repository [LICENSE](../LICENSE). The current notice is proprietary, subject to applicable law, third-party terms and previously granted license rights.

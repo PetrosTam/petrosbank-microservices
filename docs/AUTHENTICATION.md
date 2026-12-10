@@ -2,7 +2,7 @@
 
 [Documentation index](README.md)
 
-### Authentication
+## Overview
 
 The User Service supports:
 

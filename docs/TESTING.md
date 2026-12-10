@@ -2,28 +2,75 @@
 
 [Documentation index](README.md)
 
-## Recorded baseline
+## Latest recorded verification — Commit 74
 
-The reference source revision is `569e4f595ab9c231ac600169fe5a6dd830e4b2d7`. On December 8, 2026, a clean standard test run using Java 17 passed 276 tests. The later collected Surefire XML reports contained 268 passing standard tests; the eight-test count discrepancy remains to be reconciled with a fresh clean run.
+Source revision: `da3305282339eed1a0506a11b89ad5019e6b3b5c`. Final local verification on December 10, 2026 used Java 25, Maven 3.10.2, Docker Desktop Linux containers, kind 0.33.0, Kubernetes 1.37.0 and Helm 4.3.2. All Maven tests completed without failures, errors or skips.
 
-The separate H2 integration run using Java 17 and Maven 3.10.2 reported:
+| Module | Standard | Integration | Total |
+|---|---:|---:|---:|
+| User | 74 | 49 | 123 |
+| Account | 107 | 71 | 178 |
+| Transaction | 137 | 149 | 286 |
+| Notification | 27 | 12 | 39 |
+| Eureka | 1 | 0 | 1 |
+| Gateway | 0 | 0 | 0 |
+| Total | 346 | 281 | 627 |
 
-| Module | Total | Passed | Failures | Errors |
-|---|---:|---:|---:|---:|
-| User Service | 39 | 22 | 1 | 16 |
-| Account Service | 56 | 53 | 3 | 0 |
-| Transaction Service | 100 | 92 | 8 | 0 |
-| Total | 195 | 167 | 12 | 16 |
+| Additional verification | Passed |
+|---|---:|
+| Compose runtime | 170/170 |
+| Native Kubernetes runtime | 51/51 |
+| Helm runtime | 70/70 |
+| Kubernetes resilience/observability runtime | 90/90 |
+| Python (23 trace, 12 foundation, 12 Helm, 13 observability) | 60/60 |
+| Prometheus alert fixture assertions | 16/16 |
 
-No integration tests were reported skipped. This is a failing baseline, not a passing integration build. The run deliberately used in-memory H2 databases, a temporary JWT secret, and an unavailable Kafka endpoint; it did not validate real PostgreSQL, Kafka, Redis or end-to-end Docker behavior. Known findings include missing role fixtures, authentication claim setup, event naming, timestamp ordering, and exception-message expectations. These findings require further investigation and remediation. The old CI workflow was not evidence of a passing build on the current default branch.
+The 381 runtime assertions are distinct from Maven tests and configuration gates. The final scenario verified 15 Ready workloads, eight bound PVCs (six original banking claims and two monitoring claims), twelve pod deletions and three scale-to-zero recoveries, a final authoritative and projected balance of 35.50, and no duplicate monetary transactions (two transactions and two reservations). SMTP was intentionally unavailable; Jaeger trace storage was transient.
 
-## Java 25 migration validation
+[GitHub Actions run #6](https://github.com/PetrosTam/petrosbank-microservices/actions/runs/48448968746) completed successfully (15/15 steps). CI ran Maven, report checks, Compose/image build, monitoring, tracing, Kubernetes structure and Helm configuration gates, not the full local runtime suite. The 381-assertion PowerShell orchestrator was external at Commit 74. A repository-native version is now included below. New revisions require their own live verification; the historical results above remain unchanged.
 
-The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. Commit 68 subsequently passed 287 standard tests and two seven-check smoke runs against fresh PostgreSQL 18.7 databases, including restart validation. Commit 69 subsequently passed 287 standard and 195 integration tests on Windows and GitHub Actions (Linux).
+## Repository-native full-stack verification
+
+The [full-stack runner](../scripts/verify-full-stack.ps1) is derived from the successful Commit 74 local verifier, without external patch files, a fixed commit SHA, branch name or commit count. It preserves the Compose (170), native Kubernetes (51), Helm (70) and resilience (90) scenarios. The [runtime assertion inventory](../scripts/runtime-assertions.json) is derived from the successful transcripts; a separate [result checker](../scripts/check_runtime_results.py) requires exactly the expected unique labels and order. A source SHA-256 fingerprint detects changed tracked and non-ignored files during the run, without staging them. This is a reproducibility check, not a signature, a complete security audit or proof that a transcript has not been forged.
+
+### Prerequisites and safety
+
+Use a trusted fresh clone on Windows AMD64, PowerShell 7, Git, Python 3, JDK 25, Docker Desktop Linux containers with cgroup v2 and at least 7 GiB of Docker Engine memory, sufficient disk and network access to Maven repositories, container registries and official tool downloads. The module wrapper resolves Maven 3.10.2; kind 0.33.0, kubectl 1.37.0 and Helm 4.3.2 are obtained in a private versioned cache under `%LOCALAPPDATA%/PetrosBank/tools/verification` with checksum checks. No system PATH or existing kubeconfig is modified. The runner is not a Linux/macOS full-runtime implementation; CI and the Python gates remain usable separately on Linux.
+
+Stop other containers and local services occupying the required loopback ports (3000, 5433–5436, 6379, 8080–8084, 8761, 9090, 9092, 16686). Do not use remote Docker, change context during the run, set datasource/Testcontainers/JVM overrides, point at retained data, run concurrently, or use real credentials. Review local Maven/Testcontainers configuration before starting. The runner uses a new Compose project, random synthetic secrets, then a new isolated kind cluster. It stops its own Compose containers (retaining their volumes for inspection) and deletes its own temporary kind cluster and data; it does not prune existing projects. The local fixed application/agent image tags are refreshed from the verified builds, so do not run concurrently with another workflow using them. Logs can contain synthetic identifiers; inspect and sanitize before sharing. A preflight failure is not a skipped test.
+
+### Run the complete suite
+
+Run from the root of the repository, using a separate PowerShell process. The explicit switch acknowledges the creation and deletion of disposable test resources:
+
+```powershell
+pwsh -NoProfile -File ./scripts/verify-full-stack.ps1 -ConfirmDisposableRun
+```
+
+The default log directory is a new random subdirectory under `%LOCALAPPDATA%/PetrosBank/runs/`. To store results elsewhere, pass `-LogDirectory` with a path outside the repository that does not yet exist. Keeping logs outside the repository avoids deletion by Maven clean. Use the same command after a failure (new run directory); do not reuse a failed cluster or manually bypass a gate. Review the printed build, Docker, Compose runtime and Kubernetes log paths. The final success message is emitted only after all functional gates, cleanup, source fingerprint and exact 381-label verification pass. The original 627 Maven tests and 16 Prometheus assertions remain required; the new offline tooling tests are additional. See [Resilience](RESILIENCE.md) for recorded failure scenarios. The separate manual Kubernetes tutorial is not itself executed by this suite.
+
+### Documentation and inventory gates
+
+These deterministic checks require Python and Git only (no Docker for structural mode):
+
+```powershell
+python -B -m unittest discover -s scripts -p 'test_check_*.py' -v
+python -B scripts/check_documentation.py
+```
+
+The [documentation gate](../scripts/check_documentation.py) checks the repository's inline Markdown link/image and ATX heading conventions, explicit fence closure, local anchors, six service license references, controller mapping parity and selected README versions against the POM, wrapper and chart. It is not a general Markdown parser, external link checker, secret scanner or semantic API verifier. The checked-in tests include negative fixtures for missing links, wrong anchors, malformed fences, stale routes, inconsistent licensing, invalid inventories and source changes.
+
+For actual Mermaid rendering, use the official versioned, digest-pinned Mermaid CLI container (11.17.0); only diagram source is passed via stdin and no repository mount or container network is provided. Docker may pull the image from the registry. CI and the full runner require this rendering gate:
+
+```powershell
+python -B scripts/check_documentation.py --render-mermaid
+```
+
+This validates rendering with the selected CLI, not GitHub's exact renderer or visual layout. For offline use, structural mode only inventories the diagrams. CI executes the new documentation and inventory tests plus the renderer, then all existing build/configuration gates. It does not execute the full Windows runtime suite. External links and the standalone tutorial remain separate manual checks.
 
 ## Standard tests
 
-Use JDK 25 for the upgraded build. Historical Java 17 results above are retained for comparison:
+Use JDK 25 for the upgraded build. Historical Java 17 results below are retained for comparison:
 
 ```powershell
 java -version
@@ -46,6 +93,8 @@ mvn -B -ntp --fail-at-end clean verify "-DskipITs=false"
 python scripts/check-test-reports.py
 ```
 
+If using the existing module Maven Wrapper from the repository root, use `bash user-service/mvnw -B -ntp --fail-at-end clean verify -DskipITs=false` on Linux or `.\user-service\mvnw.cmd -B -ntp --fail-at-end clean verify "-DskipITs=false"` on Windows. There is no root wrapper.
+
 `mvn clean test` runs only the standard suite; `mvn clean verify -DskipITs=true` deliberately omits integration tests. A full verify uses Failsafe for the `*IT` classes. The test report gate requires at least 346 standard tests and 281 integration tests, with no failures, errors or skips. JaCoCo emits separate standard and integration reports; initial coverage percentages are measured, not arbitrary pass thresholds.
 
 User, account and transaction database-backed integration tests inherit `PostgresIntegrationSupport`. Each of those modules' test JVMs creates a unique non-reusable PostgreSQL 18.7 Testcontainers database and password-protected Redis 8.12.2 container, supplies both datasource and Flyway settings dynamically, and verifies the actual database, server version, and Flyway history before test setup deletes rows. JPA slices explicitly retain the PostgreSQL datasource and import Flyway auto-configuration. No Compose database volumes are mounted or reused. Do not disable Testcontainers cleanup or point the tests at retained data. Run without external datasource or Testcontainers image-substitution overrides. Missing Docker is a test failure, not a skipped suite.
@@ -56,16 +105,18 @@ GitHub Actions runs on the project branch and pull requests, verifies the full r
 
 ## Runtime diagnostic scripts
 
+The commands in this section target the base Compose stack and synthetic data. Use the dedicated cluster context for Kubernetes and the internal management listeners for observability overlays.
+
 The following instructions were moved from the earlier project README. Example output is illustrative. Run these commands from the repository root against an intentional local development environment, not production. API smoke tests can create or modify application data; use disposable accounts and databases. Commit 67 passed seven API smoke tests on the upgraded local stack; rerun after schema changes.
 
 ## Local Health Check Script
 
-A PowerShell health-check script is included to verify that all core services are running locally and ready to receive requests.
+A PowerShell health-check script checks the six application health endpoints of the base Compose stack. It does not verify end-to-end banking behavior. The optional observability overlays move management to internal port 9091; the host-port script is not suitable for those overlays or Kubernetes.
 
 Run the script from the project root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\health-check.ps1
 ```
 
@@ -141,7 +192,7 @@ Attempt 1/6
 All services are healthy.
 ```
 
-### Exit Codes
+### Health check exit codes
 
 ```text
 0 = All services are healthy
@@ -150,12 +201,12 @@ All services are healthy.
 
 The exit codes allow the script to be used in local automation and future CI/CD pipelines.
 
-### Custom Configuration
+### Health check configuration
 
 The default retry and timeout values can be overridden through command-line parameters:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\health-check.ps1 `
     -MaxAttempts 4 `
     -InitialDelaySeconds 3 `
@@ -172,11 +223,11 @@ A PowerShell API smoke-test script is included to verify that the main applicati
 Run the script from the project root:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\api-smoke-test.ps1
 ```
 
-The script generates a unique test user and uses one correlation ID throughout the complete execution.
+The script generates a unique test user and uses one correlation ID throughout the complete execution. Its seven checks do not include monetary transactions or the full 381-assertion suite.
 
 ### Component Readiness Check
 
@@ -326,7 +377,7 @@ Account Number: 1508912413
 API smoke test completed successfully.
 ```
 
-### Exit Codes
+### API smoke exit codes
 
 ```text
 0 = Complete smoke test passed
@@ -335,12 +386,12 @@ API smoke test completed successfully.
 
 The exit codes allow the script to be used in local automation and future CI/CD pipelines.
 
-### Custom Configuration
+### API smoke configuration
 
 The API Gateway base URL, retry policies, and request timeout can be overridden through command-line parameters:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\api-smoke-test.ps1 `
     -BaseUrl "http://localhost:8080" `
     -ReadinessMaxAttempts 6 `
@@ -379,7 +430,7 @@ The Java test-count gate remains 627 (346 standard and 281 integration), since t
 
 ## Kubernetes foundation (74A)
 
-The Commit 73 baseline passed 627 Maven tests, 170 Compose runtime checks, 23 Python trace tests and 16 Prometheus alert assertions. The Kubernetes foundation does not change Java source or existing Compose configurations. CI adds a standard-library structural manifest gate and 12 offline regression tests. The local 74A verifier passed all 170 Commit 73 Compose checks and 51 isolated native Kubernetes assertions, with strict API-server validation and fresh deployment smoke tests. This does not yet verify Helm, pod-replacement persistence, Kubernetes monitoring deployment or production resilience. See [Kubernetes](KUBERNETES.md).
+The Commit 73 baseline passed 627 Maven tests, 170 Compose runtime checks, 23 Python trace tests and 16 Prometheus alert assertions. The Kubernetes foundation does not change Java source or existing Compose configurations. CI adds a standard-library structural manifest gate and 12 offline regression tests. The local 74A verifier passed all 170 Commit 73 Compose checks and 51 isolated native Kubernetes assertions, with strict API-server validation and fresh deployment smoke tests. That historical 74A run alone did not verify Helm or pod recovery; the later 74B and 74C.1 runs did. None establishes production resilience. See [Kubernetes](KUBERNETES.md).
 
 ## Helm chart validation (74B)
 
@@ -387,4 +438,23 @@ The 12 new `test_check_helm.py` offline reference/comparator tests supplement th
 
 ## Kubernetes observability and resilience (74C)
 
-The 74B local run passed all 291 runtime assertions (170 Compose, 51 native Kubernetes, 70 Helm), 627 Maven tests, 47 Python tests and 16 Prometheus alert fixture assertions. The optional 74C profile adds 13 standard-library Python tests (60 total), real Helm lint/render/package parity for the enabled profile and additional invalid-values cases. CI validates configuration, not the live cluster. The local verifier retains the prior checks and exercises actual pod UID replacement, retained claims and financial records after Helm reinstall, database and Redis session recovery, Kafka outage and durable recovery, Account Service scrape alert/recovery, monitoring PVC recovery and connected OTLP traces. See [Kubernetes](KUBERNETES.md#observability-and-resilience-74c). The 90 new runtime checks (381 total) remain pending until the complete local run passes.
+The 74B local run passed all 291 runtime assertions (170 Compose, 51 native Kubernetes, 70 Helm), 627 Maven tests, 47 Python tests and 16 Prometheus alert fixture assertions. The optional 74C profile adds 13 standard-library Python tests (60 total), real Helm lint/render/package parity for the enabled profile and additional invalid-values cases. CI validates configuration, not the live cluster. The local verifier retains the prior checks and exercises actual pod UID replacement, retained claims and financial records after Helm reinstall, database and Redis session recovery, Kafka outage and durable recovery, Account Service scrape alert/recovery, monitoring PVC recovery and connected OTLP traces. See [Kubernetes](KUBERNETES.md#observability-and-resilience-74c). The corrected 74C.1 run passed all 90 new checks (381 total) before Commit 74 was published. The original 74C failed the agent-image non-root read/hash gate; 74C.1 explicitly hardened permissions and passed that gate and all runtime checks.
+
+## Historical baseline (Java 17)
+
+The reference source revision is `569e4f595ab9c231ac600169fe5a6dd830e4b2d7`. On December 8, 2026, a clean standard test run using Java 17 passed 276 tests. The later collected Surefire XML reports contained 268 passing standard tests; the eight-test count discrepancy remains to be reconciled with a fresh clean run.
+
+The separate H2 integration run using Java 17 and Maven 3.10.2 reported:
+
+| Module | Total | Passed | Failures | Errors |
+|---|---:|---:|---:|---:|
+| User Service | 39 | 22 | 1 | 16 |
+| Account Service | 56 | 53 | 3 | 0 |
+| Transaction Service | 100 | 92 | 8 | 0 |
+| Total | 195 | 167 | 12 | 16 |
+
+No integration tests were reported skipped. This is a failing baseline, not a passing integration build. The run deliberately used in-memory H2 databases, a temporary JWT secret, and an unavailable Kafka endpoint; it did not validate real PostgreSQL, Kafka, Redis or end-to-end Docker behavior. Known findings include missing role fixtures, authentication claim setup, event naming, timestamp ordering, and exception-message expectations. These findings belonged to the historical failing baseline; later migration and integration remediation superseded it. The old CI workflow was not evidence of a passing build on the current default branch.
+
+## Historical Java 25 migration validation
+
+The migration changes the dependency platform and JSON implementation. Run the entire reactor from the root with JDK 25 and retain fresh Surefire reports. Standard test counts, executable JAR packaging, and dependency resolution must be verified before treating the migration as successful. The integration baseline above is historical; it does not establish compatibility of the new stack. Commit 68 subsequently passed 287 standard tests and two seven-check smoke runs against fresh PostgreSQL 18.7 databases, including restart validation. Commit 69 subsequently passed 287 standard and 195 integration tests on Windows and GitHub Actions (Linux).

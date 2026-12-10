@@ -1,5 +1,7 @@
 # PetrosBank Microservices Troubleshooting Guide
 
+[Documentation index](README.md)
+
 This guide provides practical steps for diagnosing common problems in the PetrosBank microservices environment.
 
 It covers:
@@ -38,7 +40,7 @@ docker compose ps
 Then search by correlation ID:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\find-correlation-logs.ps1 `
     -CorrelationId "your-complete-correlation-id" `
     -Tail 2000
@@ -47,7 +49,7 @@ powershell -ExecutionPolicy Bypass `
 Use `-ShowAll` when framework or diagnostic logs are required:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\find-correlation-logs.ps1 `
     -CorrelationId "your-complete-correlation-id" `
     -Tail 2000 `
@@ -142,7 +144,7 @@ docker compose logs --follow --tail 100 user-service
 The recommended approach is the project utility:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\find-correlation-logs.ps1 `
     -CorrelationId "your-complete-correlation-id"
 ```
@@ -421,7 +423,7 @@ docker compose logs --tail 1000 user-service
 Search using the request correlation ID:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\find-correlation-logs.ps1 `
     -CorrelationId "your-complete-correlation-id" `
     -Tail 2000
@@ -444,7 +446,7 @@ Do not include access tokens, refresh tokens, passwords, or secrets in committed
 
 ## 11. Test Spring Boot Health Endpoints
 
-When Actuator health endpoints are exposed, test a service directly:
+On the base Compose stack, test the application listener directly. With observability/tracing overlays, health and metrics are on internal management port 9091; use the relevant container or cluster peer and do not publish that listener to untrusted networks. The host-port health and smoke scripts below target the base stack only.
 
 ```powershell
 Invoke-RestMethod `
@@ -464,7 +466,7 @@ A service may be running as a Docker container but still not be ready to process
 Use the project's health-check script for the full environment:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\health-check.ps1
 ```
 
@@ -515,21 +517,21 @@ docker compose ps
 Run the health-check script:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\health-check.ps1
 ```
 
 Run the API smoke test:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\api-smoke-test.ps1
 ```
 
 Use the correlation ID printed by the smoke test:
 
 ```powershell
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\find-correlation-logs.ps1 `
     -CorrelationId "correlation-id-from-smoke-test" `
     -Tail 2000
@@ -577,7 +579,7 @@ docker compose logs --tail 1000 2>&1 |
     Out-File "$diagnosticsDirectory\docker-compose-logs.txt"
 ```
 
-The `diagnostics` directory should not be committed if it may contain tokens, email addresses, account information, or other sensitive data.
+Keep diagnostics outside the repository or explicitly ignore them. Do not share or commit logs containing tokens, email addresses, account information or other sensitive data. Do not dump resolved Compose configuration, Secrets or kubeconfig.
 
 ---
 
@@ -607,16 +609,37 @@ docker compose restart user-service
 docker compose up -d --build user-service
 
 # Run health checks
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\health-check.ps1
 
 # Run API smoke tests
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\api-smoke-test.ps1
 
 # Search distributed logs by correlation ID
-powershell -ExecutionPolicy Bypass `
+pwsh -NoProfile `
     -File .\scripts\find-correlation-logs.ps1 `
     -CorrelationId "your-complete-correlation-id" `
     -Tail 2000
 ```
+## 16. Redis session failures and durable delivery
+
+A healthy JWT signature is not sufficient: the three resource services must find a matching active Redis session. A missing marker, Redis outage or revoked family can cause protected requests to fail. Check Redis readiness and the relevant service logs without printing passwords. Do not recreate markers or bypass the JWT filters. Reauthenticate after recovery when necessary. See [Authentication](AUTHENTICATION.md).
+
+A monetary 409 may mean an idempotency key was reused with a different payload. Preserve the original key/body and examine the original result; do not generate a new key merely to retry an ambiguous request. See [API reference](API_REFERENCE.md).
+
+For retrying outbox, notification inbox or projection work, inspect the queue gauges, Prometheus alerts and read-only diagnostics in [Transactional outbox](TRANSACTIONAL_OUTBOX.md), [Notification inbox](NOTIFICATION_INBOX.md) and [Balance projection](BALANCE_PROJECTION.md). Never mark records delivered manually or replay DLT payloads blindly. SMTP retries are expected in the synthetic environment.
+
+For Flyway validation failures, inspect the schema history and migration checksums; do not run `clean`, edit applied migrations or blindly baseline retained data. See [Database migrations](DATABASE_MIGRATIONS.md).
+
+## 17. Kubernetes and Helm failures
+
+Use the disposable context and namespace from [Kubernetes](KUBERNETES.md), never an unspecified current context. In a POSIX shell with `KCFG` (dedicated kubeconfig) and `CTX` (its context) already set:
+
+```sh
+kubectl --kubeconfig "$KCFG" --context "$CTX" -n petrosbank-helm get pods,deployments,statefulsets,pvc
+kubectl --kubeconfig "$KCFG" --context "$CTX" -n petrosbank-helm get events --sort-by=.metadata.creationTimestamp
+helm --kubeconfig "$KCFG" --kube-context "$CTX" -n petrosbank-helm history petrosbank
+```
+
+Pending claims require inspection of the local StorageClass and provisioner, not deletion of existing PVCs. If a tracing init container fails, verify the local agent image/tag and non-root directory/JAR permissions as described in the Kubernetes guide. For readiness issues, inspect the actual replacement pod and its events; allow Eureka registrations to converge. Use the Jaeger v3 query API and check Prometheus target health before changing monitoring settings. Helm rollback restores configuration, not monetary state or database schema. Never delete a namespace or kind cluster that contains data you need to retain.

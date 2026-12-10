@@ -1,129 +1,30 @@
 # Account Service
-The Account Service is responsible for managing user bank accounts and balances within the Banking App ecosystem. It supports secure account creation, retrieval, updates, and administrative actions, and integrates with other services like the Transaction Service.
 
-### Features
-- Create new bank accounts for registered and authenticated users
-- Secure access to account details using JWT authentication
-- Retrieve all accounts for the logged-in user, view specific account details, and check current balance and status.
-- Track and update account balances via internal service calls
-- Freeze and delete accounts (admin-only operation)
-- Role-aware endpoint design for users, admins, and internal services
-- Clean separation of Account and AccountBalance entities
-- OpenAPI documentation via Swagger UI
-- Dockerized for easy local and multi service orchestration
+[Project overview](../README.md) · [Documentation index](../docs/README.md)
 
+Account Service owns account metadata, customer ownership, statuses, account limits and versioned projected balances in its PostgreSQL database. Transaction Service, not Account Service, owns authoritative monetary balances.
 
-### Technologies Used
+Application port: `8082` (local development).
 
-- Java 25
-- Spring Boot
-- Spring Security (JWT-based)
-- Spring Data JPA
-- PostgreSQL
-- Maven
-- Docker
-- Eureka Client (Service Discovery)
+## Security and API
 
-### Getting Started
+- Customer account reads are owner-scoped; account freezing and deletion require ADMIN.
+- Transfer validation and the legacy balance update use a customer JWT and separate internal service credential. The exact internal projection PUT uses the service credential alone, is not routed by Gateway and requires a positive projectionVersion.
+- The versioned projection ignores older snapshots, accepts equal-version identical values, and rejects conflicting equal versions. This is an eventually consistent mirror.
+- Account notification producers still publish directly; account deletion/reuse and independently restored balances require separate reconciliation policy.
 
-### Prerequisites
+Customer namespace: `/api/v1/accounts`. See [all account routes](../docs/API_REFERENCE.md#account-routes), [internal projection route](../docs/API_REFERENCE.md#internal-projection-route), [Authorization](../docs/AUTHORIZATION.md) and [Balance projection](../docs/BALANCE_PROJECTION.md). Direct Swagger UI: `http://localhost:8082/swagger-ui/index.html`. Flyway V1–V2 manage the account schema.
 
-- Java 25
-- Maven
-- A running database (PostgreSQL, MySQL, or H2 for testing)
+## Local development
 
-### Installation
+Use the root Maven reactor and the [Getting started guide](../docs/GETTING_STARTED.md). Do not clone a separate service repository or configure MySQL. Use the verified development dependencies and [configuration reference](../docs/CONFIGURATION.md). All commands below run from the repository root.
 
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/your-username/account-service.git
-   cd account-service
-
-2. **Configure application properties**
-
-    ```yaml
-    spring:
-      datasource:
-        url: jdbc:postgresql://localhost:5432/accountdb
-        username: your-db-username
-        password: your-db-password
-        driver-class-name: org.postgresql.Driver
-      jpa:
-        hibernate:
-          ddl-auto: validate
-        properties:
-          hibernate:
-            dialect: org.hibernate.dialect.PostgreSQLDialect
-        show-sql: true
-    ```
-
-3. **Build the project**
-    ```bash
-    ./mvnw clean install
-    ```
-
-4. **Run the application**
-    ```bash 
-    ./mvnw spring-boot:run
-    ```
-   
-### Docker setup
-**Build and run the service**
-```bash 
-  docker-compose up --build account-service
+```powershell
+mvn -pl account-service -am clean test
 ```
-- Exposes port 8082
-- Registers with Eureka at startup
-- Required environment variables:
-    - JWT_SECRET
-    - EUREKA_SERVER_URL
-    - DB_URL, DB_USERNAME, DB_PASSWORD
-  
-### API Endpoints
 
-### User operations
+This runs the standard Maven suite for the selected module and required reactor dependencies; it is not the full integration/runtime suite. See [Testing](../docs/TESTING.md) for the complete reactor and Docker requirements.
 
-| Method | Endpoint                                   | Description                          |
-|--------|--------------------------------------------|--------------------------------------|
-| POST   | `/api/v1/accounts`                         | Create a new account                 |
-| GET    | `/api/v1/accounts/me/{accountNumber}`      | Fetch current user's account details |
-| GET    | `/api/v1/accounts/me`                      | Fetch all accounts for current user  |
-| GET    | `/api/v1/accounts/{accountNumber}/status`  | Fetch account balance                |
+## License
 
-### Admin operations
-
-| Method | Endpoint                                   | Description    |
-|--------|--------------------------------------------|----------------|
-| DELETE | `/api/v1/accounts/{accountNumber}`         | Delete account |
-| PUT    | `/api/v1/accounts/{accountNumber}/status`  | Freeze account |
-
-### Internal Service Operations (Transaction Service)
-
-| Method | Endpoint                            | Description             |
-|--------|-------------------------------------|-------------------------|
-| GET    | `/api/v1/accounts/{accountNumber}`  | Fetch account details   |
-| PUT    | `/api/v1/accounts/{accountNumber}`  | Update account balance  |
-
-
-> JWT must be included in the `Authorization` header as `Bearer <token>` for all endpoints.
-
-### API Documentation
-
-This service includes OpenAPI (Swagger) documentation for all endpoints.
-
-- Swagger UI: [http://localhost:8082/swagger-ui/index.html](http://localhost:8082/swagger-ui/index.html)
-- OpenAPI spec: [http://localhost:8082/v3/api-docs](http://localhost:8082/v3/api-docs)
-
-> Swagger UI is auto-configured via Springdoc and available when the service is running locally or via Docker.
-
-
-### Future Improvements
-- Add pagination for account listing 
-- Centralized audit logging integration
-- API gateway implementation
-
-### License
-
-This project is licensed under the MIT License.
-Internal balance updates and transfer validation require both a user JWT and the separate service credential. See [Authorization boundaries](../docs/AUTHORIZATION.md).
+See the repository [LICENSE](../LICENSE). The current notice is proprietary, subject to applicable law, third-party terms and previously granted license rights.
