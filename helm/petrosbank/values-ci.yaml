@@ -1,0 +1,6 @@
+{
+  "phase": "full",
+  "applicationImages": {
+    "tag": "ci"
+  }
+}

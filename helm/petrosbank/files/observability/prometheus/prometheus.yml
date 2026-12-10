@@ -1,0 +1,35 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/petrosbank/alerts.yml
+scrape_configs:
+  - job_name: petrosbank-applications
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway-metrics:9091"]
+        labels:
+          application: api-gateway
+      - targets: ["user-service-metrics:9091"]
+        labels:
+          application: user-service
+      - targets: ["account-service-metrics:9091"]
+        labels:
+          application: account-service
+      - targets: ["transaction-service-metrics:9091"]
+        labels:
+          application: transaction-service
+      - targets: ["notification-service-metrics:9091"]
+        labels:
+          application: notification-service
+      - targets: ["eureka-server-metrics:9091"]
+        labels:
+          application: eureka-server
+    honor_labels: false
+    metric_relabel_configs:
+      - action: labeldrop
+        regex: exported_application
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

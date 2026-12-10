@@ -1,0 +1,10 @@
+{
+  "phase": "full",
+  "existingSecret": "petrosbank-runtime",
+  "applicationImages": {
+    "repositoryPrefix": "petrosbank-local",
+    "tag": "74a",
+    "pullPolicy": "Never"
+  },
+  "storageClass": "standard"
+}

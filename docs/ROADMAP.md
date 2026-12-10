@@ -17,7 +17,7 @@ This roadmap records existing capabilities and planned work. Planned features ar
 9. Expand observability and operational verification.
 10. Kubernetes and Helm deployment support.
 
-Exact dependency versions and migration choices must be verified when implementing each phase. Redis-backed active-session revocation is implemented in the token lifecycle hardening change; its deployment and runtime verification must be completed before treating it as a tested feature.
+Exact dependency versions and migration choices must be verified when implementing each phase. Redis-backed active-session revocation was verified in the prior security modernization. Commit 73 completed the local Compose observability milestone. Phase 10 native Kubernetes foundation (74A) passed local deployment verification; Helm packaging (74B) passed local deployment, upgrade, rollback and uninstall verification. The optional Kubernetes observability and resilience profile (74C) is implemented pending full runtime verification.
 
 ## Previously documented improvements
 
@@ -44,13 +44,13 @@ This project was extended and improved with the following backend engineering up
 Possible future improvements:
 
 - Centralized logging with ELK or OpenSearch
-- Distributed tracing with OpenTelemetry
-- Metrics dashboards with Prometheus and Grafana
+- Durable trace storage and external alert delivery
 - More complete API documentation collection
 - Integration tests for gateway-based flows
 - Password reset flow
 - Email verification flow
 - CI/CD pipeline hardening
-- Kubernetes deployment manifests
-- Helm chart support
+- Multi-node Kubernetes availability, network isolation and production secret management
 - Centralized configuration with Spring Cloud Config
+
+Phase 10 progress: 74A native Kubernetes foundation passed local verification (627 Maven, 170 Compose + 51 Kubernetes runtime, 35 Python and 16 Prometheus alert assertions). 74B passed 291 runtime and 47 Python checks in total. 74C implements optional Kubernetes observability and resilience verification; full local verification and publication remain pending.

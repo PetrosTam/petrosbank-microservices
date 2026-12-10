@@ -1,0 +1,37 @@
+{
+  "name": "install-tracing-agent",
+  "image": "petrosbank-local/otel-agent:2.33.1",
+  "imagePullPolicy": "Never",
+  "command": [
+    "/bin/sh",
+    "-ec",
+    "cp /agent/opentelemetry-javaagent.jar /work/opentelemetry-javaagent.jar && chmod 0444 /work/opentelemetry-javaagent.jar"
+  ],
+  "securityContext": {
+    "allowPrivilegeEscalation": false,
+    "runAsNonRoot": true,
+    "runAsUser": 10001,
+    "runAsGroup": 10001,
+    "capabilities": {
+      "drop": [
+        "ALL"
+      ]
+    }
+  },
+  "resources": {
+    "requests": {
+      "cpu": "25m",
+      "memory": "16Mi"
+    },
+    "limits": {
+      "cpu": "250m",
+      "memory": "64Mi"
+    }
+  },
+  "volumeMounts": [
+    {
+      "name": "tracing-agent",
+      "mountPath": "/work"
+    }
+  ]
+}

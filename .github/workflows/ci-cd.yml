@@ -66,12 +66,36 @@ jobs:
         run: |
           bash user-service/mvnw -N -B -ntp -C org.apache.maven.plugins:maven-dependency-plugin:3.11.0:copy -Dartifact=io.opentelemetry.javaagent:opentelemetry-javaagent:2.33.1:jar -DoutputDirectory="$PWD/target/tracing"
           python3 scripts/check-tracing-agent.py
+          docker build --pull=false -f k8s/observability/agent.Dockerfile -t petrosbank-local/otel-agent:2.33.1 target/tracing
+          test "$(docker image inspect --format '{{.Config.User}}' petrosbank-local/otel-agent:2.33.1)" = '10001:10001'
+          expected="$(sha256sum target/tracing/opentelemetry-javaagent-2.33.1.jar | cut -d ' ' -f1)"
+          actual="$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /bin/sh petrosbank-local/otel-agent:2.33.1 -ec 'test "$(id -u)" = 10001 && test "$(id -g)" = 10001 && test -x /agent && test ! -w /agent && test -r /agent/opentelemetry-javaagent.jar && test ! -w /agent/opentelemetry-javaagent.jar && sha256sum /agent/opentelemetry-javaagent.jar')"
+          test "$actual" = "$expected  /agent/opentelemetry-javaagent.jar"
+          echo 'Non-root agent image integrity: PASSED'
           python3 -B -m unittest discover -s scripts -p 'test_check_traces.py'
           export PETROSBANK_INTERNAL_SECRET="$(openssl rand -base64 32)"
           export REDIS_PASSWORD="$(openssl rand -hex 32)"
           export GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 32)"
           docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml -f docker-compose.tracing.yml config --quiet
           docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml -f docker-compose.monitoring.yml -f docker-compose.tracing.yml pull jaeger
+
+      - name: Validate Kubernetes foundation structure
+        run: |
+          python3 scripts/check_kubernetes.py
+          python3 -B -m unittest discover -s scripts -p 'test_check_kubernetes.py'
+
+      - name: Validate Helm chart and package parity
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl --fail --location --silent --show-error --retry 2 --output "$tmp/helm.tar.gz" https://get.helm.sh/helm-v4.3.2-linux-amd64.tar.gz
+          printf '%s  %s\n' d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983 "$tmp/helm.tar.gz" | sha256sum --check -
+          tar -xzf "$tmp/helm.tar.gz" -C "$tmp" linux-amd64/helm
+          "$tmp/linux-amd64/helm" version --short
+          python3 -B -m unittest discover -s scripts -p 'test_check_helm.py'
+          python3 -B -m unittest discover -s scripts -p 'test_check_observability.py'
+          python3 -B scripts/check_helm.py --helm "$tmp/linux-amd64/helm"
 
       - name: Upload test and coverage reports
         if: ${{ always() }}

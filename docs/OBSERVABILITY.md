@@ -335,3 +335,7 @@ On Windows PowerShell, run the same Maven goal using `.\user-service\mvnw.cmd` a
 ### Validation
 
 Run `python -B -m unittest discover -s scripts -p 'test_check_traces.py'` for offline trace-checker fixtures. CI downloads and inspects the agent, runs these fixtures, validates the four-file Compose model and pulls the version-pinned Jaeger image. The disposable Windows verifier separately exercises real OTLP delivery, HTTP/Feign ancestry, Kafka ancestry, trace/log correlation and Jaeger outage/recovery, while preserving the previous monitoring and banking checks. These are development smoke checks, not load or production certification.
+
+## Kubernetes deployment
+
+The optional Helm observability profile reuses the Compose alert rules, dashboards and tracing settings with Kubernetes-local service DNS, separate monitoring claims and a locally imported versioned agent image. See [Kubernetes observability and resilience](KUBERNETES.md#observability-and-resilience-74c) for installation, recovery tests and security limitations. Compose remains independently supported. Kubernetes runtime verification is required before claiming the profile works.

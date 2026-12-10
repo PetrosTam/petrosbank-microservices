@@ -75,7 +75,7 @@ Run the standard Maven test suite with JDK 25:
 mvn clean test
 ```
 
-Commit 72 passed 619 tests (341 standard and 278 integration) locally and GitHub Actions passed. Patch 73A and its test compatibility correction passed 627 tests (346 standard and 281 integration) and 111 local runtime checks. Patch 73B also passed 147 local runtime checks and 16 Prometheus alert assertions. The optional monitoring and distributed tracing stacks are documented in [Observability](docs/OBSERVABILITY.md). The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
+Commit 73 passed 627 Maven tests (346 standard and 281 integration), 170 local Compose runtime checks, 23 Python trace verifier tests and 16 Prometheus alert assertions; GitHub Actions also passed. 74A additionally passed 51 native Kubernetes runtime checks and 12 foundation Python tests (221 runtime and 35 Python tests total). The [Kubernetes foundation](docs/KUBERNETES.md) and new Helm chart are additional local deployment options; 74B passed 70 additional Helm runtime checks and 12 Helm Python tests (291 runtime and 47 Python tests total). The optional Kubernetes observability/resilience profile (74C) is implemented pending full local verification. The optional monitoring and distributed tracing stacks are documented in [Observability](docs/OBSERVABILITY.md). The full integration suite uses isolated PostgreSQL Testcontainers databases and Failsafe:
 
 ```powershell
 mvn -B -ntp clean verify "-DskipITs=false"
@@ -101,6 +101,10 @@ Docker must be running for full verification. See the [testing guide](docs/TESTI
 | [Roadmap](docs/ROADMAP.md) | Implemented improvements and planned work |
 
 The local Compose project is `petrosbank-v2`, with fresh versioned data volumes. Existing legacy databases and Kafka data are not migrated automatically. See [Getting started](docs/GETTING_STARTED.md) before starting the upgraded stack.
+
+## Helm deployment (local development)
+
+The `helm/petrosbank` chart packages the native Kubernetes foundation with schema-validated values and staged installation. It uses an external runtime Secret, fixed internal service names, local persistent claims and optional image/resource overrides. See [Kubernetes and Helm deployment](docs/KUBERNETES.md#helm-packaging-74b). Native manifests and Docker Compose remain supported local deployment paths. 74B passed local install, upgrade, rollback and uninstall verification. The optional [74C observability profile](docs/KUBERNETES.md#observability-and-resilience-74c) adds Kubernetes monitoring and tracing; full runtime verification must pass before Commit 74 is published.
 
 ## License
 

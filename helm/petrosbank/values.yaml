@@ -1,0 +1,186 @@
+{
+  "phase": "full",
+  "existingSecret": "petrosbank-runtime",
+  "applicationImages": {
+    "repositoryPrefix": "petrosbank-local",
+    "tag": "74a",
+    "pullPolicy": "Never"
+  },
+  "storageClass": "standard",
+  "config": {
+    "redisConnectTimeout": "2s",
+    "redisTimeout": "2s",
+    "smtpTimeoutMs": 2000
+  },
+  "applications": {
+    "eureka-server": {
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "256Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "640Mi"
+        }
+      }
+    },
+    "user-service": {
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "256Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "640Mi"
+        }
+      }
+    },
+    "account-service": {
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "256Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "640Mi"
+        }
+      }
+    },
+    "transaction-service": {
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "256Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "640Mi"
+        }
+      }
+    },
+    "notification-service": {
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "256Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "640Mi"
+        }
+      }
+    },
+    "api-gateway": {
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "256Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "640Mi"
+        }
+      }
+    }
+  },
+  "infrastructure": {
+    "user-db": {
+      "image": "postgres:18.7",
+      "pullPolicy": "IfNotPresent",
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "128Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "256Mi"
+        }
+      },
+      "storage": "1Gi"
+    },
+    "account-db": {
+      "image": "postgres:18.7",
+      "pullPolicy": "IfNotPresent",
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "128Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "256Mi"
+        }
+      },
+      "storage": "1Gi"
+    },
+    "transaction-db": {
+      "image": "postgres:18.7",
+      "pullPolicy": "IfNotPresent",
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "128Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "256Mi"
+        }
+      },
+      "storage": "1Gi"
+    },
+    "notification-db": {
+      "image": "postgres:18.7",
+      "pullPolicy": "IfNotPresent",
+      "resources": {
+        "requests": {
+          "cpu": "100m",
+          "memory": "128Mi"
+        },
+        "limits": {
+          "cpu": "1",
+          "memory": "256Mi"
+        }
+      },
+      "storage": "1Gi"
+    },
+    "redis": {
+      "image": "redis:8.12.2-alpine",
+      "pullPolicy": "IfNotPresent",
+      "resources": {
+        "requests": {
+          "cpu": "50m",
+          "memory": "64Mi"
+        },
+        "limits": {
+          "cpu": "500m",
+          "memory": "256Mi"
+        }
+      },
+      "storage": "1Gi"
+    },
+    "kafka": {
+      "image": "apache/kafka:4.4.0",
+      "pullPolicy": "IfNotPresent",
+      "resources": {
+        "requests": {
+          "cpu": "250m",
+          "memory": "512Mi"
+        },
+        "limits": {
+          "cpu": "1500m",
+          "memory": "1280Mi"
+        }
+      },
+      "storage": "2Gi"
+    }
+  },
+  "observability": {
+    "enabled": false,
+    "grafanaSecret": "petrosbank-monitoring",
+    "agentImage": "petrosbank-local/otel-agent:2.33.1"
+  }
+}

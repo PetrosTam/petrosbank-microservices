@@ -1,0 +1,11 @@
+{
+  "applications": {
+    "api-gateway": {
+      "resources": {
+        "requests": {
+          "cpu": "150m"
+        }
+      }
+    }
+  }
+}

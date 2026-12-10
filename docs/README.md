@@ -18,6 +18,7 @@ These guides describe the Java 25 / Spring Boot 4.2 build configuration and reta
 | [Transactional outbox](TRANSACTIONAL_OUTBOX.md) | Atomic notification intents, Kafka relay and recovery limits |
 | [Notification inbox](NOTIFICATION_INBOX.md) | Durable receipt, deduplication and SMTP retry |
 | [Observability](OBSERVABILITY.md) | Actuator, correlation IDs, structured errors and log search |
+| [Kubernetes](KUBERNETES.md) | Local kind foundation, Helm packaging, security and verification |
 | [Testing](TESTING.md) | Test baseline, health checks and smoke tests |
 | [Troubleshooting](TROUBLESHOOTING.md) | Existing diagnostic playbook |
 | [Roadmap](ROADMAP.md) | Implemented features and pending modernization |

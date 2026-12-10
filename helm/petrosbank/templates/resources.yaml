@@ -1,0 +1,87 @@
+{{- /* The packaged foundation is checked against the native 74A manifests in CI. */ -}}
+{{- $bundle := .Files.Get "files/foundation.json" | fromJson -}}
+{{- $config := dict -}}
+{{- range $obj := $bundle.items -}}
+  {{- if eq $obj.kind "ConfigMap" -}}
+    {{- $config = deepCopy $obj.data -}}
+  {{- end -}}
+{{- end -}}
+{{- $_ := set $config "SPRING_DATA_REDIS_CONNECT_TIMEOUT" .Values.config.redisConnectTimeout -}}
+{{- $_ := set $config "SPRING_DATA_REDIS_TIMEOUT" .Values.config.redisTimeout -}}
+{{- range $key := list "SPRING_MAIL_PROPERTIES_MAIL_SMTP_CONNECTIONTIMEOUT" "SPRING_MAIL_PROPERTIES_MAIL_SMTP_TIMEOUT" "SPRING_MAIL_PROPERTIES_MAIL_SMTP_WRITETIMEOUT" -}}
+  {{- $_ := set $config $key (toString $.Values.config.smtpTimeoutMs) -}}
+{{- end -}}
+{{- range $obj := $bundle.items -}}
+  {{- $name := $obj.metadata.name -}}
+  {{- $isApp := hasKey $.Values.applications $name -}}
+  {{- if or (not $isApp) (eq $.Values.phase "full") (and (eq $.Values.phase "eureka") (eq $name "eureka-server")) -}}
+    {{- $_ := set $obj.metadata "namespace" $.Release.Namespace -}}
+    {{- if eq $obj.kind "ConfigMap" -}}
+      {{- $_ := set $obj "data" $config -}}
+    {{- else if or (eq $obj.kind "Deployment") (eq $obj.kind "StatefulSet") -}}
+      {{- $c := index $obj.spec.template.spec.containers 0 -}}
+      {{- if eq $obj.kind "Deployment" -}}
+        {{- $app := index $.Values.applications $name -}}
+        {{- $_ := set $c "image" (printf "%s/%s:%s" $.Values.applicationImages.repositoryPrefix $name $.Values.applicationImages.tag) -}}
+        {{- $_ := set $c "imagePullPolicy" $.Values.applicationImages.pullPolicy -}}
+        {{- $_ := set $c "resources" $app.resources -}}
+        {{- $_ := set $obj.spec.template.metadata "annotations" (dict "checksum/config" (mustToJson $config | sha256sum)) -}}
+        {{- if and $.Values.observability.enabled (eq $.Values.phase "full") -}}
+          {{- $agent := $.Files.Get "files/observability/agent-init.json" | fromJson -}}
+          {{- $_ := set $agent "image" $.Values.observability.agentImage -}}
+          {{- $_ := set $obj.spec.template.spec "initContainers" (list $agent) -}}
+          {{- $_ := set $obj.spec.template.spec.securityContext "fsGroup" 10001 -}}
+          {{- $_ := set $obj.spec.template.spec "volumes" (list (dict "name" "tracing-agent" "emptyDir" (dict "sizeLimit" "64Mi"))) -}}
+          {{- $_ := set $c "volumeMounts" (list (dict "name" "tracing-agent" "mountPath" "/opt/petrosbank" "readOnly" true)) -}}
+          {{- range $env := $c.env -}}
+            {{- if eq $env.name "JAVA_TOOL_OPTIONS" -}}
+              {{- $_ := set $env "value" (printf "%s -javaagent:/opt/petrosbank/opentelemetry-javaagent.jar" $env.value) -}}
+            {{- end -}}
+          {{- end -}}
+          {{- $envs := append $c.env (dict "name" "OTEL_SERVICE_NAME" "value" $name) -}}
+          {{- range $key, $val := ($.Files.Get "files/observability/agent-env.json" | fromJson) -}}
+            {{- $envs = append $envs (dict "name" $key "value" $val) -}}
+          {{- end -}}
+          {{- $_ := set $c "env" $envs -}}
+        {{- end -}}
+      {{- else -}}
+        {{- $infra := index $.Values.infrastructure $name -}}
+        {{- $_ := set $c "image" $infra.image -}}
+        {{- $_ := set $c "imagePullPolicy" $infra.pullPolicy -}}
+        {{- $_ := set $c "resources" $infra.resources -}}
+        {{- $claim := index $obj.spec.volumeClaimTemplates 0 -}}
+        {{- $_ := set $claim.spec "storageClassName" $.Values.storageClass -}}
+        {{- $_ := set $claim.spec.resources.requests "storage" $infra.storage -}}
+      {{- end -}}
+      {{- range $env := $c.env -}}
+        {{- if hasKey $env "valueFrom" -}}
+          {{- if hasKey $env.valueFrom "secretKeyRef" -}}
+            {{- $_ := set $env.valueFrom.secretKeyRef "name" $.Values.existingSecret -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- printf "\n---\n%s\n" (mustToJson $obj) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- if and .Values.observability.enabled (eq .Values.phase "full") -}}
+  {{- range $obj := (.Files.Get "files/observability/resources.json" | fromJson).items -}}
+    {{- $_ := set $obj.metadata "namespace" $.Release.Namespace -}}
+    {{- if eq $obj.kind "ConfigMap" -}}
+      {{- range $key, $value := $obj.data -}}
+        {{- $_ := set $obj.data $key ($.Files.Get (printf "files/observability/%s" (trimPrefix "__FILE__:" $value)) | replace "\r\n" "\n") -}}
+      {{- end -}}
+    {{- else if eq $obj.kind "StatefulSet" -}}
+      {{- $claim := index $obj.spec.volumeClaimTemplates 0 -}}
+      {{- $_ := set $claim.spec "storageClassName" $.Values.storageClass -}}
+      {{- $ctr := index $obj.spec.template.spec.containers 0 -}}
+      {{- range $env := $ctr.env -}}
+        {{- if eq $env.name "GF_SECURITY_ADMIN_PASSWORD" -}}
+          {{- $_ := set $env.valueFrom.secretKeyRef "name" $.Values.observability.grafanaSecret -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- printf "\n---\n%s\n" (mustToJson $obj) -}}
+  {{- end -}}
+{{- end -}}
